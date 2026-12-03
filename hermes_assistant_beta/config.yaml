@@ -1,5 +1,5 @@
 name: "Hermes Assistant BETA (experiments channel — may break, do not use for production)"
-version: "0.0.1-beta2"
+version: "0.0.1-beta3"
 slug: hermes_assistant_beta
 description: "BETA CHANNEL — standing experiments slot for this fork. Separate slug, separate data folder, separate ingress port from 'hermes_assistant': installing, breaking, or removing this cannot affect the production add-on. Whatever is merged to this repo's 'beta' branch lands here; promote to production only after it's been run here first."
 url: https://github.com/laloraj/hermes-homeassistant
@@ -21,10 +21,11 @@ boot: auto
 init: false
 
 # HA Ingress: embeds the gateway Webapp into the HA sidebar.
-# Different ingress_port from production (8787) is not strictly required —
-# ingress ports aren't host-exposed — but kept distinct for clarity in logs.
+# ingress_port 8787 matches nginx.conf's hardcoded `listen 0.0.0.0:8787` —
+# must stay in sync with that file. It's container-internal only (never
+# host-exposed), so reusing the same port as production is not a collision.
 ingress: true
-ingress_port: 8788
+ingress_port: 8787
 panel_title: Hermes Agent (BETA)
 panel_icon: mdi:flask
 panel_admin: true
@@ -37,7 +38,7 @@ hassio_role: manager
 # Gateway/Webapp HTTP + bundle readiness, not nginx liveness. A finite 15-minute
 # initial boot/update grace permits first builds. Enable the separate Watchdog
 # switch in Settings -> Add-ons -> Hermes Assistant; it defaults off.
-watchdog: "http://[HOST]:[PORT:8788]/health"
+watchdog: "http://[HOST]:[PORT:8787]/health"
 
 # Persistent state lives in /data/hermes (managed by Supervisor).
 # /config is the addon's user-editable config dir (claude_credentials.json etc.).
