@@ -3,7 +3,7 @@ build_from:
   aarch64: ghcr.io/home-assistant/aarch64-base-debian:bookworm
 
 labels:
-  org.opencontainers.image.title: "Hermes Assistant TEST"
-  org.opencontainers.image.description: "TEST SLOT — isolated validation copy, not for production use"
+  org.opencontainers.image.title: "Hermes Assistant BETA"
+  org.opencontainers.image.description: "BETA experiments channel — isolated validation slot, not for production use"
   org.opencontainers.image.source: "https://github.com/laloraj/hermes-homeassistant"
   org.opencontainers.image.licenses: "MIT"

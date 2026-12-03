@@ -1,7 +1,7 @@
-name: "Hermes Assistant TEST (s6 migration — do not use for production)"
-version: "0.0.1-test1"
-slug: hermes_assistant_test
-description: "TEST SLOT ONLY — isolated copy of the Hermes Assistant fork used to validate the s6-overlay migration and the official-image-aligned update path before it ever touches the production add-on. Separate slug, separate data folder, separate ingress port: installing or removing this cannot affect 'hermes_assistant'."
+name: "Hermes Assistant BETA (experiments channel — may break, do not use for production)"
+version: "0.0.1-beta1"
+slug: hermes_assistant_beta
+description: "BETA CHANNEL — standing experiments slot for this fork. Separate slug, separate data folder, separate ingress port from 'hermes_assistant': installing, breaking, or removing this cannot affect the production add-on. Whatever is merged to this repo's 'beta' branch lands here; promote to production only after it's been run here first."
 url: https://github.com/laloraj/hermes-homeassistant
 
 arch:
@@ -12,7 +12,7 @@ arch:
 # path — a distinct image name keeps Supervisor from ever treating this as an
 # update to the production add-on. No prebuilt image is published for the test
 # slug, so Supervisor always falls back to building locally from Dockerfile.
-image: ghcr.io/laloraj/{arch}-hermes-assistant-test
+image: ghcr.io/laloraj/{arch}-hermes-assistant-beta
 
 startup: services
 boot: auto
@@ -23,7 +23,7 @@ init: false
 # ingress ports aren't host-exposed — but kept distinct for clarity in logs.
 ingress: true
 ingress_port: 8788
-panel_title: Hermes Agent (TEST)
+panel_title: Hermes Agent (BETA)
 panel_icon: mdi:flask
 panel_admin: true
 
