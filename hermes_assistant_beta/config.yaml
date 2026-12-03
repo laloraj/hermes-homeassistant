@@ -1,5 +1,5 @@
 name: "Hermes Assistant BETA (experiments channel — may break, do not use for production)"
-version: "0.0.1-beta1"
+version: "0.0.1-beta2"
 slug: hermes_assistant_beta
 description: "BETA CHANNEL — standing experiments slot for this fork. Separate slug, separate data folder, separate ingress port from 'hermes_assistant': installing, breaking, or removing this cannot affect the production add-on. Whatever is merged to this repo's 'beta' branch lands here; promote to production only after it's been run here first."
 url: https://github.com/laloraj/hermes-homeassistant
@@ -8,11 +8,13 @@ arch:
   - amd64
   - aarch64
 
-# Deliberately NOT pointing at the production ghcr.io/laloraj/{arch}-hermes-assistant
-# path — a distinct image name keeps Supervisor from ever treating this as an
-# update to the production add-on. No prebuilt image is published for the test
-# slug, so Supervisor always falls back to building locally from Dockerfile.
-image: ghcr.io/laloraj/{arch}-hermes-assistant-beta
+# No image: key at all, on purpose. Supervisor only builds locally from
+# Dockerfile+build.yaml when the key is absent — when it's present and fails
+# to pull (e.g. a never-published registry path), Supervisor hard-fails the
+# install instead of silently falling back, which is exactly what broke the
+# first beta install attempt (ghcr.io/laloraj/*-hermes-assistant-beta 401/403).
+# A distinct slug/data-folder already isolates this from the production
+# add-on; no separate image name is needed for that.
 
 startup: services
 boot: auto
