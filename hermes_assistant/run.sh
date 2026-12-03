@@ -15,7 +15,10 @@ rm -f "${HERMES_HOME}/.addon-ready" "${HERMES_HOME}/.webapp-building" "${HERMES_
 touch "${HERMES_HOME}/.addon-started" "${BOOTSTRAP_LOCK}"
 
 HA_TOKEN_USER=$(bashio::config 'homeassistant_token')
-TZNAME=$(bashio::config 'timezone')
+# Derived from the HA host (Settings -> System -> General), not an add-on
+# option. Falls back to UTC if Supervisor's /info is briefly unreachable.
+TZNAME=$(bashio::info.timezone 2>/dev/null) || true
+[ -n "${TZNAME}" ] || TZNAME="UTC"
 ENABLE_TERMINAL=$(bashio::config 'enable_terminal')
 AUTO_UPDATE_AGENT=$(bashio::config 'auto_update_agent')
 AUTO_CONFIGURE_MCP=$(bashio::config 'auto_configure_mcp')

@@ -1,7 +1,4 @@
 configuration:
-  timezone:
-    name: Timezone
-    description: Your time zone, for example America/Phoenix.
   enable_terminal:
     name: Enable setup terminal
     description: Enable the independent setup/recovery terminal linked from the add-on recovery page.
