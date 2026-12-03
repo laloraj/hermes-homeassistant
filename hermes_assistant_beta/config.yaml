@@ -1,5 +1,5 @@
 name: "Hermes Assistant BETA (experiments channel — may break, do not use for production)"
-version: "0.0.1-beta4"
+version: "0.0.1-beta5"
 slug: hermes_assistant_beta
 description: "BETA CHANNEL — standing experiments slot for this fork. Separate slug, separate data folder, separate ingress port from 'hermes_assistant': installing, breaking, or removing this cannot affect the production add-on. Whatever is merged to this repo's 'beta' branch lands here; promote to production only after it's been run here first."
 url: https://github.com/laloraj/hermes-homeassistant
@@ -67,7 +67,8 @@ backup_exclude:
 
 options:
   # ── COMMON ──────────────────────────────────────────────────────────────
-  timezone: "Asia/Bangkok"
+  # Timezone is derived from the Home Assistant host (Settings -> System ->
+  # General) via the Supervisor /info API; there is no add-on option for it.
   enable_terminal: true
 
   # ── UPGRADES ────────────────────────────────────────────────────────────
@@ -104,7 +105,6 @@ options:
   watch_entities: []
 
 schema:
-  timezone: str
   enable_terminal: bool
   auto_update_agent: bool
   auto_configure_mcp: bool

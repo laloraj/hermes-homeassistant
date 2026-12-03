@@ -7,7 +7,13 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # pragma: no cover - bootstrap is always >=3.12; fallback keeps this importable in tests
+    import tomli as tomllib
 
 
 def load(path):
@@ -71,6 +77,41 @@ def export_runtime_recipe(home, source, target):
                                       for name in ('pyproject.toml', 'uv.lock', 'pm/lock.json') if (source / name).is_file()}}
     atomic_json(target, validate(recipe))
     return True
+
+
+def available_extras(source):
+    """Valid [project.optional-dependencies] keys in the current checkout, or
+    None if pyproject.toml is missing/unreadable (caller should then skip
+    filtering rather than wrongly treat every extra as stale)."""
+    pyproject = Path(source) / 'pyproject.toml'
+    if not pyproject.is_file():
+        return None
+    try:
+        data = tomllib.loads(pyproject.read_text(encoding='utf-8'))
+    except (tomllib.TOMLDecodeError, OSError):
+        return None
+    # No [project.optional-dependencies] table at all means this source doesn't
+    # declare extras this way (or a minimal/legacy pyproject.toml); don't treat
+    # every existing extra as stale just because the table is absent. A table
+    # that IS present (even empty) is real information: use it.
+    if 'optional-dependencies' not in data.get('project', {}):
+        return None
+    return set(data['project']['optional-dependencies'])
+
+
+def drop_stale_extras(recipe, source):
+    """A recipe extra the current source no longer defines (e.g. removed after
+    an in-app update) must not fail every boot forever. Drop it, log a warning
+    naming it, and keep the rest of the user's extras/declines intact."""
+    valid = available_extras(source)
+    if valid is None:
+        return recipe
+    stale = sorted(set(recipe['extras']) - valid)
+    if stale:
+        print(f"[addon-runtime] Dropping PM extras no longer defined by this source: {', '.join(stale)}",
+              file=sys.stderr)
+        recipe['extras'] = sorted(set(recipe['extras']) - set(stale))
+    return recipe
 
 
 def ensure_runtime(home, source, bootstrap):
@@ -142,6 +183,8 @@ def ensure_runtime(home, source, bootstrap):
         command(sorted(recipe['tool_versions']))
     state.mkdir(parents=True, exist_ok=True)
     atomic_json(state / 'declined-extras.json', {'schema': 1, 'declined': recipe['declined_extras']})
+    recipe = drop_stale_extras(recipe, source)
+    atomic_json(recipe_path, validate(recipe))
     command([flag for extra in recipe['extras'] for flag in ('--extra', extra)])
     # The rebuilt venv is ground truth: always adopt it (new source hashes, tool versions,
     # extras) into intent instead of crash-looping the add-on on every future boot.

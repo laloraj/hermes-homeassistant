@@ -4,7 +4,7 @@ This fork uses the stock Hermes **gateway Webapp**, not classic hermes-webui. HA
 
 ## Setup
 
-1. Set `timezone` and leave `enable_terminal: true` during setup.
+1. Leave `enable_terminal: true` during setup. Timezone is taken automatically from your Home Assistant host (Settings -> System -> General) — nothing to set here.
 2. Start the add-on and open its sidebar panel. The first Webapp build can take several minutes; a retry/recovery page appears meanwhile.
 3. Open `<ingress URL>/recovery/`, then **Setup / recovery terminal**. Run `hermes setup` for your model/provider and `hermes model` to switch later. Credentials persist in `/data/hermes`.
 4. Return to the root panel. A one-use launch ticket opens the normal Hermes Webapp.
@@ -15,7 +15,6 @@ There is no WebUI password, terminal password, floating UI plugin or LAN termina
 
 | Option | Meaning |
 |---|---|
-| `timezone` | IANA timezone, e.g. `America/Phoenix` |
 | `enable_terminal` | Enable the independent setup/recovery terminal (loopback only) |
 | `auto_update_agent` | One safe update at next start, then reset to false; not every-start updating |
 | `auto_configure_mcp` | Wire HA MCP into Hermes config. Requires HA's MCP Server integration. Other MCP entries are preserved |
