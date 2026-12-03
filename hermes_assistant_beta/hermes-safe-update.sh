@@ -39,7 +39,7 @@ strand() {
   notify "$msg"
   log "STRANDED: $msg"
 }
-hermes_cmd() { "$HERMES_BIN" "$@" 9>&-; }
+hermes_cmd() { HERMES_SAFE_UPDATE_INTERNAL=1 "$HERMES_BIN" "$@" 9>&-; }
 legacy_source() { [ ! -f "$AGENT_DIR/pm/lock.json" ]; }
 version() {
   # Old/broken venvs need not import successfully to snapshot and migrate them.
