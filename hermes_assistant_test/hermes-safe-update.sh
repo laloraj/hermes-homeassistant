@@ -28,6 +28,17 @@ mkdir -p "$SNAP_ROOT" "$(dirname "$LOG")"
 
 log()    { echo "$(date '+%F %T') $*" | tee -a "$LOG" >&2; }
 notify() { [ -x "$HERMES_HOME/tools/bin/tg-notify" ] && "$HERMES_HOME/tools/bin/tg-notify" "$1" >/dev/null 2>&1; log "NOTIFY: $1"; }
+# Both the update AND its automatic rollback failed: $PAUSE stays set (gateway
+# held, by design — resuming on broken state risks corrupting data) but this
+# must never be a silent, unrecoverable dead end. Surface one explicit,
+# copy-pasteable recovery command loudly (log + notify) instead of making the
+# user discover the recovery terminal on their own or reach for uninstall.
+strand() {
+  touch "$HERMES_HOME/.bootstrap-lock" "$HERMES_HOME/.webapp-build-failed"
+  local msg="Hermes gateway HELD for recovery ($1). Open the add-on's recovery terminal and run: bash $0 --rollback. If that also fails, your last known-good snapshot is still under $SNAP_ROOT — do NOT uninstall/reinstall, the private data folder would be lost."
+  notify "$msg"
+  log "STRANDED: $msg"
+}
 hermes_cmd() { "$HERMES_BIN" "$@" 9>&-; }
 legacy_source() { [ ! -f "$AGENT_DIR/pm/lock.json" ]; }
 version() {
@@ -390,7 +401,7 @@ case "${1:-}" in
     stop_gateway || exit 1
     if ! do_update; then
       notify 'Hermes update failed; attempting rollback'
-      do_rollback "$snap" || exit 1
+      do_rollback "$snap" || { strand 'update failed and automatic rollback also failed'; exit 1; }
       exit 1
     fi
     after=$(version)
@@ -399,7 +410,7 @@ case "${1:-}" in
     if ! hermes_cmd webapp --build-only >>"$LOG" 2>&1; then
       rm -f "$HERMES_HOME/.webapp-building"
       notify 'Hermes Webapp build failed; attempting rollback'
-      do_rollback "$snap" || exit 1
+      do_rollback "$snap" || { strand 'Webapp build failed and automatic rollback also failed'; exit 1; }
       exit 1
     fi
     rm -f "$HERMES_HOME/.webapp-building" "$HERMES_HOME/.webapp-build-failed"
