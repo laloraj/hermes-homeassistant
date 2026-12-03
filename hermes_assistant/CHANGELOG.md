@@ -1,5 +1,11 @@
 # Changelog
 
+## fork (laloraj) 1.10.5 — Catch a drifted venv Python, not just drifted extras
+
+- A fourth way the same "recovery held"/`/recovery/` boot failure showed up: an in-app Hermes update left the venv's actual Python interpreter build different from what `facts.json`/`pm-reconstruction.json` recorded (e.g. venv reporting 3.10.4 while the recipe said 3.10.9), with `extras` matching the whole time. `ensure_runtime`'s "already ready" fast path only checked that `environment/bin/python` *exists* — never that the interpreter inside it is the one actually recorded as installed — so this drift went undetected and the add-on just failed to boot with no self-heal path.
+- The fast path now probes the venv's real `platform.python_version()` and compares it against the recipe's recorded `tool_versions['python']` (when present) before trusting it; a mismatch now falls through to the same rebuild-from-current-lock path used for extras/source drift, instead of booting against (or crash-looping on) a stale interpreter.
+- Added `test_drifted_venv_python_does_not_take_the_fast_path` and `test_matching_venv_python_still_takes_the_fast_path`; full suite passes (31 tests, 1 skip, 7 subtests).
+
 ## fork (laloraj) 1.10.4 — Updates can no longer block boot over stale PM pins
 
 - Third fix for the same symptom (gateway/Webapp not starting after an in-app Hermes update until `pm-reconstruction.json` was deleted by hand). 1.10.3 only skipped the check when the old venv was still ready; when the update changed the source/tool lock *and* the venv needed rebuilding, `ensure_runtime` still raised `PM intent does not match restored source`.

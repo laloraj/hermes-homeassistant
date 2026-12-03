@@ -106,8 +106,21 @@ def ensure_runtime(home, source, bootstrap):
             tools_ready = all(installed.get(name, {}).get('version') == version and
                               (home / 'tools' / installed[name].get('entry', '__missing__')).exists()
                               for name, version in recipe['tool_versions'].items())
+        python_ready = True
+        expected_python = recipe['tool_versions'].get('python')
+        venv_python = environment / 'bin/python'
+        if expected_python and venv_python.exists():
+            # A path existing is not proof the interpreter inside it is the one PM
+            # recorded as installed: an in-app update can leave a venv whose actual
+            # Python build drifted from facts.json/pm-reconstruction.json without
+            # touching extras at all, and nothing else here checks that drift.
+            probe = subprocess.run([str(venv_python), '-c', 'import platform; print(platform.python_version())'],
+                                    capture_output=True, text=True, timeout=30, check=False)
+            actual_python = probe.stdout.strip()
+            python_ready = probe.returncode == 0 and actual_python == expected_python
         if (environment.is_relative_to(home)
-                and (environment / 'bin/python').exists() and (source / '.hermes/bin/hermes').exists() and tools_ready):
+                and (environment / 'bin/python').exists() and (source / '.hermes/bin/hermes').exists()
+                and tools_ready and python_ready):
             # Keep legitimate later PM extras/decline changes; intent is not a permanent pin.
             export_runtime_recipe(home, source, recipe_path)
             return
