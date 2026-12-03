@@ -113,6 +113,59 @@ class RuntimeRecipe(unittest.TestCase):
         self.assertEqual(healed['source_input_sha256']['pyproject.toml'],
                           hashlib.sha256((self.source / 'pyproject.toml').read_bytes()).hexdigest())
 
+    def test_drifted_venv_python_does_not_take_the_fast_path(self):
+        """An in-app update can leave the venv's actual Python interpreter build
+        different from what facts.json/pm-reconstruction.json recorded, without
+        touching extras at all (e.g. venv reports 3.10.4 while the recipe still
+        says 3.10.9). The path-existence check alone must not treat that as
+        ready; a real version probe must force a rebuild instead of silently
+        booting against a drifted interpreter."""
+        (self.source / '.hermes/bin').mkdir(parents=True)
+        (self.source / '.hermes/bin/hermes').touch()
+        (self.home / 'tools/node-fixture').mkdir()
+        data = json.loads(self.recipe.read_text())
+        data['tool_versions']['python'] = '3.10.9'
+        self.recipe.write_text(json.dumps(data))
+        tools = json.loads((self.home / 'tools/facts.json').read_text())
+        tools['packages']['python'] = {'version': '3.10.9', 'entry': 'node-fixture'}
+        (self.home / 'tools/facts.json').write_text(json.dumps(tools))
+        runtime.executable(self.environment / 'bin/python',
+                            '#!/bin/sh\necho 3.10.4\n')
+        calls = []
+        def run(args, **kwargs):
+            calls.append(args)
+            if args[0] == str(self.environment / 'bin/python'):
+                return subprocess.CompletedProcess(args, 0, stdout='3.10.4\n')
+            return subprocess.CompletedProcess(args, 0)
+        with patch.object(addon_runtime.subprocess, 'run', side_effect=run):
+            addon_runtime.ensure_runtime(self.home, self.source, '/supported/python3.14')  # must not raise
+        probe_calls = [c for c in calls if c[0] == str(self.environment / 'bin/python')]
+        self.assertEqual(len(probe_calls), 1)
+        install_calls = [c for c in calls if len(c) > 2 and c[1:3] == ['-m', 'pm.cli']]
+        self.assertTrue(install_calls, 'drifted python must trigger a rebuild, not a silent fast-path boot')
+
+    def test_matching_venv_python_still_takes_the_fast_path(self):
+        """Same recipe/fixture shape as the drift test, but the probed version
+        actually matches tool_versions['python']: must stay on the fast path
+        (no PM rebuild) exactly like before this check existed."""
+        (self.source / '.hermes/bin').mkdir(parents=True)
+        (self.source / '.hermes/bin/hermes').touch()
+        (self.home / 'tools/node-fixture').mkdir()
+        data = json.loads(self.recipe.read_text())
+        data['tool_versions']['python'] = '3.10.9'
+        self.recipe.write_text(json.dumps(data))
+        tools = json.loads((self.home / 'tools/facts.json').read_text())
+        tools['packages']['python'] = {'version': '3.10.9', 'entry': 'node-fixture'}
+        (self.home / 'tools/facts.json').write_text(json.dumps(tools))
+        runtime.executable(self.environment / 'bin/python',
+                            '#!/bin/sh\necho 3.10.9\n')
+        def run(args, **kwargs):
+            if args[0] == str(self.environment / 'bin/python'):
+                return subprocess.CompletedProcess(args, 0, stdout='3.10.9\n')
+            raise AssertionError(f'unexpected rebuild call: {args}')
+        with patch.object(addon_runtime.subprocess, 'run', side_effect=run):
+            addon_runtime.ensure_runtime(self.home, self.source, '/must-not-be-used/python')  # must not raise
+
     def test_old_bootstrap_is_rejected_not_tar_filter_patched(self):
         with patch.object(addon_runtime.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, 'old-python')):
             with self.assertRaises(subprocess.CalledProcessError):
