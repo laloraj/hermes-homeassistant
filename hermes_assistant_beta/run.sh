@@ -144,7 +144,13 @@ if [ ! -f "${HERMES_CONFIG}" ]; then
     } >"${HERMES_CONFIG}"
 fi
 mcp_args=()
-bashio::var.true "${AUTO_CONFIGURE_MCP}" && mcp_args+=(--mcp)
+# Requires an explicitly-entered token, not just the automatic Supervisor-proxy
+# one: MCP wiring reaches into HA Core, so turning this on should be a
+# deliberate choice made together with providing your own token, not something
+# that silently activates the moment the add-on auto-acquires a proxy token.
+if bashio::var.true "${AUTO_CONFIGURE_MCP}" && [ -n "${HA_TOKEN_USER}" ]; then
+    mcp_args+=(--mcp)
+fi
 HASS_TOKEN="${HA_TOKEN}" HASS_URL="${HASS_URL}" /usr/bin/python3 "${ADDON_BIN}/addon_config.py" \
     "${HERMES_CONFIG}" "${mcp_args[@]}" || bashio::log.warning 'Config setup failed; see recovery terminal'
 
