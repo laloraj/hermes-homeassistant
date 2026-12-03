@@ -15,7 +15,10 @@ rm -f "${HERMES_HOME}/.addon-ready" "${HERMES_HOME}/.webapp-building" "${HERMES_
 touch "${HERMES_HOME}/.addon-started" "${BOOTSTRAP_LOCK}"
 
 HA_TOKEN_USER=$(bashio::config 'homeassistant_token')
-TZNAME=$(bashio::config 'timezone')
+# Derived from the HA host (Settings -> System -> General), not an add-on
+# option. Falls back to UTC if Supervisor's /info is briefly unreachable.
+TZNAME=$(bashio::info.timezone 2>/dev/null) || true
+[ -n "${TZNAME}" ] || TZNAME="UTC"
 ENABLE_TERMINAL=$(bashio::config 'enable_terminal')
 AUTO_UPDATE_AGENT=$(bashio::config 'auto_update_agent')
 AUTO_CONFIGURE_MCP=$(bashio::config 'auto_configure_mcp')
@@ -131,12 +134,23 @@ if [ ! -f "${HERMES_CONFIG}" ]; then
         [ -n "$HA_TOKEN" ] && echo '    enabled: true' || echo '    enabled: false'
         echo '    extra:'
         echo '      cooldown_seconds: 60'
-        echo '      watch_entities:'
-        for entity in $(bashio::config 'watch_entities'); do printf '        - %s\n' "$entity"; done
+        entities=$(bashio::config 'watch_entities')
+        if [ -z "$entities" ]; then
+            echo '      watch_entities: []'
+        else
+            echo '      watch_entities:'
+            for entity in $entities; do printf '        - %s\n' "$entity"; done
+        fi
     } >"${HERMES_CONFIG}"
 fi
 mcp_args=()
-bashio::var.true "${AUTO_CONFIGURE_MCP}" && mcp_args+=(--mcp)
+# Requires an explicitly-entered token, not just the automatic Supervisor-proxy
+# one: MCP wiring reaches into HA Core, so turning this on should be a
+# deliberate choice made together with providing your own token, not something
+# that silently activates the moment the add-on auto-acquires a proxy token.
+if bashio::var.true "${AUTO_CONFIGURE_MCP}" && [ -n "${HA_TOKEN_USER}" ]; then
+    mcp_args+=(--mcp)
+fi
 HASS_TOKEN="${HA_TOKEN}" HASS_URL="${HASS_URL}" /usr/bin/python3 "${ADDON_BIN}/addon_config.py" \
     "${HERMES_CONFIG}" "${mcp_args[@]}" || bashio::log.warning 'Config setup failed; see recovery terminal'
 

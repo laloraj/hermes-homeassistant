@@ -1,5 +1,12 @@
 # Changelog
 
+## fork (laloraj) 1.10.6 — Stale PM extras, null watch_entities, and timezone derived from HA
+
+- **Boot blocker:** `ensure_runtime` replayed `pm-reconstruction.json`'s recorded `extras` verbatim into `pm.cli install --extra ...`. If the source drops an extra (e.g. a removed `wecom` extra), every boot failed with `Extra \`wecom\` is not defined in any project's optional-dependencies table` and the gateway stayed held (`Runtime reconstruction failed; gateway held`). `ensure_runtime` now validates recipe extras against the current source's `[project.optional-dependencies]` before installing, drops any that no longer exist (logging a warning naming them), and re-exports the recipe. A missing/unparseable `pyproject.toml`, or one with no `optional-dependencies` table at all, skips filtering.
+- **HA platform crash:** `run.sh`'s initial `config.yaml` write emitted `watch_entities:` with no items when the `watch_entities` option is empty, which YAML parses as `null`. The adapter's `extra.get('watch_entities', [])` only defaults a *missing* key, not one present with value `None`, causing `TypeError: 'NoneType' object is not iterable` and `adapter_unavailable`. `run.sh` now writes `watch_entities: []` explicitly when empty; `addon_config.py` also normalizes an existing null `watch_entities`/`watch_domains`/`ignore_entities` to `[]` on every boot, so already-affected installs self-heal without a manual `hermes config set`.
+- **Removed the `timezone` add-on option.** Timezone is now derived automatically from the Home Assistant host via Supervisor's `/info` API (`bashio::info.timezone`), falling back to UTC if that call fails. One less thing to configure, and it can no longer drift from the actual HA host timezone.
+- Added `StaleExtras` tests in `test_runtime_recipe.py` and two new `ConfigTests` cases; full suite passes (50 tests, 1 pre-existing skip).
+
 ## fork (laloraj) 1.10.4 — Updates can no longer block boot over stale PM pins
 
 - Third fix for the same symptom (gateway/Webapp not starting after an in-app Hermes update until `pm-reconstruction.json` was deleted by hand). 1.10.3 only skipped the check when the old venv was still ready; when the update changed the source/tool lock *and* the venv needed rebuilding, `ensure_runtime` still raised `PM intent does not match restored source`.

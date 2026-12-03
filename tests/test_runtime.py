@@ -157,6 +157,27 @@ class ConfigTests(unittest.TestCase):
                 addon_config.configure(path, True, 'http://fixture', 'test-token')
             self.assertEqual(path.read_bytes(), original)
 
+    def test_null_watch_entities_from_an_empty_yaml_block_is_normalized_to_empty_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, 'config.yaml')
+            # Mirrors run.sh's pre-fix output: an empty block scalar key parses as null.
+            path.write_text('platforms:\n  homeassistant:\n    enabled: true\n    extra:\n'
+                             '      cooldown_seconds: 60\n      watch_entities:\n      watch_domains:\n')
+            addon_config.configure(path)
+            cfg = addon_config.yaml.safe_load(path.read_text())
+            extra = cfg['platforms']['homeassistant']['extra']
+            self.assertEqual(extra['watch_entities'], [])
+            self.assertEqual(extra['watch_domains'], [])
+
+    def test_populated_watch_entities_are_left_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, 'config.yaml')
+            path.write_text('platforms:\n  homeassistant:\n    enabled: true\n    extra:\n'
+                             '      watch_entities:\n        - light.kitchen\n')
+            addon_config.configure(path)
+            cfg = addon_config.yaml.safe_load(path.read_text())
+            self.assertEqual(cfg['platforms']['homeassistant']['extra']['watch_entities'], ['light.kitchen'])
+
 
 class UpdateRig(unittest.TestCase):
     def setUp(self):

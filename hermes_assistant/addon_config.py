@@ -23,6 +23,21 @@ def configure(path, mcp=False, hass_url='', token=''):
         raise ValueError('Webapp configuration must be a mapping')
     # The wrapper owns this loopback endpoint: nginx and readiness use it.
     webapp.update(enabled=True, host='127.0.0.1', port=9120)
+    # YAML renders an empty block scalar key (e.g. "watch_entities:" with no
+    # value) as null. The HA platform's adapter does `.get(key, []) ` which
+    # only defaults a MISSING key, not one present with value None, so a
+    # stale config.yaml (any install from before the empty-list fix in run.sh)
+    # would crash the platform forever. Normalize it on every boot, not just
+    # when the config is first created.
+    platforms = cfg.get('platforms')
+    if isinstance(platforms, dict):
+        ha_platform = platforms.get('homeassistant')
+        if isinstance(ha_platform, dict):
+            extra = ha_platform.get('extra')
+            if isinstance(extra, dict):
+                for key in ('watch_entities', 'watch_domains', 'ignore_entities'):
+                    if key in extra and extra[key] is None:
+                        extra[key] = []
     if mcp and hass_url and token:
         servers = cfg.setdefault('mcp_servers', {})
         if isinstance(servers, dict):

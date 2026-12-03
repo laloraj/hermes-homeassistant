@@ -1,5 +1,5 @@
 name: "Hermes Assistant (fork: +HA config/addons access)"
-version: "1.10.5"
+version: "1.10.6"
 slug: hermes_assistant
 description: "[FORK of nuttaruj/hermes-homeassistant] Hermes AI Agent (NousResearch) with the gateway Webapp and independent recovery terminal. This fork additionally maps the real HA /config and /addons folders into the container."
 url: https://github.com/laloraj/hermes-homeassistant
@@ -62,7 +62,8 @@ backup_exclude:
 
 options:
   # ── COMMON ──────────────────────────────────────────────────────────────
-  timezone: "Asia/Bangkok"
+  # Timezone is derived from the Home Assistant host (Settings -> System ->
+  # General) via the Supervisor /info API; there is no add-on option for it.
   enable_terminal: true
 
   # ── UPGRADES ────────────────────────────────────────────────────────────
@@ -72,11 +73,15 @@ options:
   auto_update_agent: false
 
   # ── INTEGRATIONS ────────────────────────────────────────────────────────
-  # When true, register HA Core's MCP Server as a Hermes MCP source
-  # automatically (re-rendered on every boot). Requires the "MCP Server"
-  # integration enabled in HA: Settings → Devices & Services → Add
-  # Integration → "Model Context Protocol".
-  auto_configure_mcp: true
+  # Off by default: requires BOTH turning this on AND entering your own
+  # `homeassistant_token` below — the automatic Supervisor-proxy token does
+  # NOT count, since turning on MCP should be a deliberate choice, not
+  # something that silently activates the moment the add-on auto-acquires a
+  # proxy token. When both are true, registers HA Core's MCP Server as a
+  # Hermes MCP source automatically (re-rendered on every boot). Requires
+  # the "MCP Server" integration enabled in HA: Settings → Devices &
+  # Services → Add Integration → "Model Context Protocol".
+  auto_configure_mcp: false
 
   # ── OPTIONAL ────────────────────────────────────────────────────────────
   # Override the auto-injected SUPERVISOR_TOKEN with your own Long-Lived
@@ -99,7 +104,6 @@ options:
   watch_entities: []
 
 schema:
-  timezone: str
   enable_terminal: bool
   auto_update_agent: bool
   auto_configure_mcp: bool

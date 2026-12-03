@@ -20,12 +20,12 @@ assert not Path('/opt/hermes-webui').exists(), 'classic payload must not ship'
 BOOT = '''
 function bashio::config() {
   case "$1" in
-    timezone) printf 'UTC';;
     enable_terminal|auto_configure_mcp) printf 'true';;
     auto_update_agent) printf 'false';;
     *) printf '';;
   esac
 }
+function bashio::info.timezone() { printf 'UTC'; }
 function bashio::var.true() { [ "$1" = true ]; }
 function bashio::log.info() { printf '%s\\n' "$*"; }
 function bashio::log.warning() { printf '%s\\n' "$*"; }
