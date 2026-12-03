@@ -7,7 +7,7 @@ configuration:
     description: Updates Hermes once on the next start (with a snapshot and automatic rollback), then switches itself off.
   auto_configure_mcp:
     name: Connect Home Assistant MCP
-    description: Registers the Home Assistant MCP Server with Hermes on every start.
+    description: Registers the Home Assistant MCP Server with Hermes on every start. Off by default, and only takes effect once you've also entered your own Home Assistant token below — turning this on alone does nothing.
   homeassistant_token:
     name: Home Assistant token (optional)
     description: Your own long-lived access token. Leave empty to use the automatic add-on token.

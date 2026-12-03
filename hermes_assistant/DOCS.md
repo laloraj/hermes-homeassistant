@@ -17,7 +17,7 @@ There is no WebUI password, terminal password, floating UI plugin or LAN termina
 |---|---|
 | `enable_terminal` | Enable the independent setup/recovery terminal (loopback only) |
 | `auto_update_agent` | One safe update at next start, then reset to false; not every-start updating |
-| `auto_configure_mcp` | Wire HA MCP into Hermes config. Requires HA's MCP Server integration. Other MCP entries are preserved |
+| `auto_configure_mcp` | Wire HA MCP into Hermes config. Off by default; also requires entering your own `homeassistant_token` — the automatic proxy token does not count. Other MCP entries are preserved |
 | `homeassistant_token` | Optional HA long-lived token. Empty uses the injected Supervisor token |
 | `watch_entities` | HA entity IDs to watch; empty watches none |
 | `bitwarden_server` | Optional server host/HTTPS URL; empty discovers a running Vaultwarden add-on |

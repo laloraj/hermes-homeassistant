@@ -73,11 +73,15 @@ options:
   auto_update_agent: false
 
   # ── INTEGRATIONS ────────────────────────────────────────────────────────
-  # When true, register HA Core's MCP Server as a Hermes MCP source
-  # automatically (re-rendered on every boot). Requires the "MCP Server"
-  # integration enabled in HA: Settings → Devices & Services → Add
-  # Integration → "Model Context Protocol".
-  auto_configure_mcp: true
+  # Off by default: requires BOTH turning this on AND entering your own
+  # `homeassistant_token` below — the automatic Supervisor-proxy token does
+  # NOT count, since turning on MCP should be a deliberate choice, not
+  # something that silently activates the moment the add-on auto-acquires a
+  # proxy token. When both are true, registers HA Core's MCP Server as a
+  # Hermes MCP source automatically (re-rendered on every boot). Requires
+  # the "MCP Server" integration enabled in HA: Settings → Devices &
+  # Services → Add Integration → "Model Context Protocol".
+  auto_configure_mcp: false
 
   # ── OPTIONAL ────────────────────────────────────────────────────────────
   # Override the auto-injected SUPERVISOR_TOKEN with your own Long-Lived
