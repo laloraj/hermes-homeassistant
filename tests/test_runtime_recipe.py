@@ -1,6 +1,8 @@
 """PM intent schema/export/restore regressions, without network or live state."""
 import hashlib
+import io
 import json
+from contextlib import contextmanager
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,6 +12,18 @@ from unittest.mock import patch
 from test_runtime import ADDON
 import test_runtime as runtime
 import addon_runtime
+
+
+@contextmanager
+def _capture_stderr():
+    import sys as _sys
+    buf = io.StringIO()
+    old = _sys.stderr
+    _sys.stderr = buf
+    try:
+        yield buf
+    finally:
+        _sys.stderr = old
 
 
 class RuntimeRecipe(unittest.TestCase):
@@ -150,6 +164,46 @@ class RuntimeRecipe(unittest.TestCase):
             command.assert_not_called()
         self.assertIn('speech', json.loads(self.recipe.read_text())['extras'])
         self.assertEqual(json.loads(self.recipe.read_text())['declined_extras'], [])
+
+
+class StaleExtras(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.source = self.home / 'agent-code'
+        (self.source / 'pm').mkdir(parents=True)
+        (self.source / 'pm/lock.json').write_text(json.dumps({'packages': {}}))
+        (self.source / 'pyproject.toml').write_text(
+            '[project]\nname="fixture"\n\n[project.optional-dependencies]\n'
+            'all = ["x"]\ntelegram = ["y"]\n')
+        self.recipe = self.home / 'pm-reconstruction.json'
+        addon_runtime.atomic_json(self.recipe, {
+            'schema': 1, 'extras': ['all', 'telegram', 'wecom'], 'declined_extras': [],
+            'tool_versions': {}, 'source_input_sha256': {}})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_stale_extra_no_longer_in_pyproject_is_dropped_and_logged(self):
+        calls = []
+        def run(args, **kwargs):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0)
+        with patch.object(addon_runtime.subprocess, 'run', side_effect=run):
+            with _capture_stderr() as captured:
+                addon_runtime.ensure_runtime(self.home, self.source, '/supported/python3.14')
+        self.assertIn('wecom', captured.getvalue())
+        install_call = [c for c in calls if c[1:3] == ['-m', 'pm.cli'] and '--extra' in c]
+        self.assertEqual(install_call[0][1:], ['-m', 'pm.cli', 'install', '--extra', 'all', '--extra', 'telegram'])
+        healed = json.loads(self.recipe.read_text())
+        self.assertEqual(healed['extras'], ['all', 'telegram'])
+
+    def test_missing_pyproject_does_not_filter_extras(self):
+        (self.source / 'pyproject.toml').unlink()
+        with patch.object(addon_runtime.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)):
+            addon_runtime.ensure_runtime(self.home, self.source, '/supported/python3.14')
+        healed = json.loads(self.recipe.read_text())
+        self.assertEqual(healed['extras'], ['all', 'telegram', 'wecom'])
 
 
 class SnapshotPM(unittest.TestCase):

@@ -131,8 +131,13 @@ if [ ! -f "${HERMES_CONFIG}" ]; then
         [ -n "$HA_TOKEN" ] && echo '    enabled: true' || echo '    enabled: false'
         echo '    extra:'
         echo '      cooldown_seconds: 60'
-        echo '      watch_entities:'
-        for entity in $(bashio::config 'watch_entities'); do printf '        - %s\n' "$entity"; done
+        entities=$(bashio::config 'watch_entities')
+        if [ -z "$entities" ]; then
+            echo '      watch_entities: []'
+        else
+            echo '      watch_entities:'
+            for entity in $entities; do printf '        - %s\n' "$entity"; done
+        fi
     } >"${HERMES_CONFIG}"
 fi
 mcp_args=()
