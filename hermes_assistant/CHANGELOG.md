@@ -1,5 +1,11 @@
 # Changelog
 
+## fork (laloraj) 1.10.7 — In-app Hermes updates restart the gateway themselves
+
+- The gateway now runs as a real s6 service slot (`/run/hermes-service/gateway-default`) instead of a bare bash loop. Hermes' own update and `hermes gateway restart` find that slot, restart the gateway through s6 and verify it, so an in-app update ends with a live gateway on the new code and no "gateway_restart still owed ... recover with `hermes gateway restart`" notice. The old loop was invisible to Hermes, which stopped the gateway as an unsupervised "manual" process and reported no successor.
+- The update/bootstrap hold (`.update-running`, `.bootstrap-lock`) is unchanged: the slot's run script waits while either exists. The gateway is relaunched 3s after any exit, as before.
+- Verified on the beta add-on with a real update (v0.23.6 -> v1.0.4) and a stale-gateway update run: "default (pid ...) up to date", no owed restart.
+
 ## fork (laloraj) 1.10.6 — Stale PM extras, null watch_entities, and timezone derived from HA
 
 - **Boot blocker:** `ensure_runtime` replayed `pm-reconstruction.json`'s recorded `extras` verbatim into `pm.cli install --extra ...`. If the source drops an extra (e.g. a removed `wecom` extra), every boot failed with `Extra \`wecom\` is not defined in any project's optional-dependencies table` and the gateway stayed held (`Runtime reconstruction failed; gateway held`). `ensure_runtime` now validates recipe extras against the current source's `[project.optional-dependencies]` before installing, drops any that no longer exist (logging a warning naming them), and re-exports the recipe. A missing/unparseable `pyproject.toml`, or one with no `optional-dependencies` table at all, skips filtering.
