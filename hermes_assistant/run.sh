@@ -175,18 +175,37 @@ children+=("$!")
     fi
 ) &
 children+=("$!")
-(
-    set +e
-    gw=""; napper=""
-    trap 'trap - TERM INT; kill -TERM ${gw:-} ${napper:-} 2>/dev/null; exit 0' TERM INT
-    while true; do
-        while [ -f "${HERMES_HOME}/.update-running" ] || [ -f "${BOOTSTRAP_LOCK}" ]; do sleep 2 & napper=$!; wait "$napper"; done
-        cd "${HERMES_HOME}"
-        "${HERMES_LAUNCHER}" gateway run --no-supervise >>"${HERMES_HOME}/logs/gateway-addon.log" 2>&1 &
-        gw=$!; wait "$gw"; gw=""
-        sleep 10 & napper=$!; wait "$napper"; napper=""
-    done
-) &
+# Gateway supervision: a real s6 slot (/run/hermes-service/gateway-default), the
+# path Hermes' own `hermes update` / `hermes gateway restart` expect. They stop
+# the gateway through s6 and the supervisor relaunches it within ~1s, so an
+# in-app update finishes with a live gateway on the new code and no "gateway
+# restart owed" notice. A bare bash loop is invisible to Hermes (it sees an
+# unsupervised "manual" gateway, stops it and reports it unreplaced).
+GW_SCANDIR="${GW_SCANDIR:-/run/hermes-service}"
+GW_SLOT="${GW_SCANDIR}/gateway-default"
+mkdir -p "${GW_SCANDIR}"
+rm -rf "${GW_SCANDIR}/.gateway-default.tmp"
+mkdir -p "${GW_SCANDIR}/.gateway-default.tmp"
+echo longrun >"${GW_SCANDIR}/.gateway-default.tmp/type"
+cat >"${GW_SCANDIR}/.gateway-default.tmp/run" <<GWRUN
+#!/bin/sh
+# Hold while an update/bootstrap owns the tree (same gate the old loop had).
+while [ -f "${HERMES_HOME}/.update-running" ] || [ -f "${BOOTSTRAP_LOCK}" ]; do sleep 2; done
+cd "${HERMES_HOME}"
+export HERMES_S6_SUPERVISED_CHILD=1 HERMES_SUPERVISED_CHILD=1
+exec "${HERMES_LAUNCHER}" gateway run --replace >>"${HERMES_HOME}/logs/gateway-addon.log" 2>&1
+GWRUN
+# Always relaunch after a pause, like the loop this replaces (exit 75 is the
+# update/restart exit). `hermes gateway stop` uses s6-svc -d, not an exit code.
+cat >"${GW_SCANDIR}/.gateway-default.tmp/finish" <<'GWFIN'
+#!/bin/sh
+sleep 3
+exit 0
+GWFIN
+chmod +x "${GW_SCANDIR}/.gateway-default.tmp/run" "${GW_SCANDIR}/.gateway-default.tmp/finish"
+rm -rf "${GW_SLOT}"
+mv "${GW_SCANDIR}/.gateway-default.tmp" "${GW_SLOT}"
+/command/s6-svscan "${GW_SCANDIR}" >>"${HERMES_HOME}/logs/gateway-s6.log" 2>&1 &
 children+=("$!")
 ( "${SAFE_UPDATE}" --verify >>"${HERMES_HOME}/logs/safe-update-verify.log" 2>&1 ) &
 children+=("$!")
