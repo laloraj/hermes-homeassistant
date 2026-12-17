@@ -115,13 +115,13 @@ class GatedReadiness(unittest.TestCase):
 FAKE_HERMES = r"""#!/bin/bash
 H="$HERMES_HOME"
 if [ "$1 $2" = "webapp register" ]; then
-  if [ -f "$H/.nous" ]; then mkdir -p "$H/webapp"; echo "{}" > "$H/webapp/sign-in-registration.json"; echo "$4" > "$H/registered-with"; exit 0; fi
+  if [ -f "$H/.nous" ]; then echo "existed=$([ -f "$H/webapp/sign-in-registration.json" ] && echo 1 || echo 0)" >> "$H/register-log"; mkdir -p "$H/webapp"; echo "{}" > "$H/webapp/sign-in-registration.json"; echo "$4" > "$H/registered-with"; exit 0; fi
   echo "You're not logged into Nous Portal." >&2; exit 1
 fi
 if [ "$1 $2 $3" = "auth add nous" ]; then
   echo "Starting Hermes login via Nous Portal..."
   echo; echo "To continue:"; echo "  1. Open: https://portal.example/device?code=ABCD-1234"; echo "  2. If prompted, enter code: ABCD-1234"
-  for i in $(seq 1 100); do [ -f "$H/.approve" ] && { touch "$H/.nous"; exit 0; }; sleep 0.1; done
+  for i in $(seq 1 100); do [ -f "$H/.approve" ] && { touch "$H/.nous"; echo '{"credential_pool":{"nous":[{"label":"owner@example.com"}]},"providers":{"nous":{"client_id":"hermes-cli"}}}' > "$H/auth.json"; exit 0; }; sleep 0.1; done
   exit 1
 fi
 exit 2
@@ -143,6 +143,17 @@ class OwnerSetup(unittest.TestCase):
         self.env = {**os.environ, 'HERMES_HOME': str(self.home), 'HERMES_BIN': str(fake), 'S6_SVC': str(s6),
                     'GW_SLOT': '/slot', 'MOBILE_RETRY_SECONDS': '0.1'}
 
+    def sign_in(self, label='owner@example.com', anonymous=False):
+        (self.home / '.nous').touch()
+        pool = [] if anonymous else [{'label': label}]
+        client = 'nas-anonymous' if anonymous else 'hermes-cli'
+        (self.home / 'auth.json').write_text(json.dumps(
+            {'credential_pool': {'nous': pool}, 'providers': {'nous': {'client_id': client}}}))
+
+    def registrations(self):
+        log = self.home / 'register-log'
+        return log.read_text().split() if log.exists() else []
+
     def run_cli(self, *args, **kw):
         return subprocess.run([sys.executable, str(ADDON / 'mobile_setup.py'), *args], env=self.env,
                               capture_output=True, text=True, timeout=30, **kw)
@@ -152,10 +163,38 @@ class OwnerSetup(unittest.TestCase):
         self.assertFalse((self.home / '.mobile-registered-url').exists())
 
     def test_existing_nous_account_registers_without_any_step(self):
-        (self.home / '.nous').touch()
+        self.sign_in()
         self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
         self.assertEqual((self.home / 'registered-with').read_text().strip(), URL)
         self.assertEqual((self.home / '.mobile-registered-url').read_text(), URL)
+
+    def test_anonymous_guest_session_never_becomes_owner(self):
+        self.sign_in(anonymous=True)
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 2)
+        self.assertEqual(self.registrations(), [])
+
+    def test_same_account_is_not_registered_twice(self):
+        self.sign_in()
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
+        self.assertEqual(self.registrations(), ['existed=0'])
+
+    def test_different_account_gets_a_fresh_client(self):
+        # `hermes webapp register` re-uses (updates) an existing client, which keeps the OLD owner.
+        self.sign_in('old@example.com')
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
+        self.sign_in('nilesh@example.com')
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
+        self.assertEqual(self.registrations(), ['existed=0', 'existed=0'])  # old registration removed first
+        self.assertEqual((self.home / '.mobile-registered-account').read_text(), 'nilesh@example.com')
+
+    def test_pre_fix_install_without_account_record_is_re_registered_once(self):
+        self.sign_in()
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
+        (self.home / '.mobile-registered-account').unlink()  # state written by releases before this fix
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
+        self.assertEqual(self.run_cli('ensure', URL).returncode, 0)
+        self.assertEqual(self.registrations(), ['existed=0', 'existed=0'])
 
     def test_admin_approval_becomes_owner_and_opens_webapp(self):
         proc = subprocess.Popen([sys.executable, str(ADDON / 'mobile_setup.py'), 'login', URL], env=self.env)

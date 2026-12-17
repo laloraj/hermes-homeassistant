@@ -23,6 +23,8 @@ S6_SVC = os.environ.get('S6_SVC', '/command/s6-svc')
 SLOT = os.environ.get('GW_SLOT', '/run/hermes-service/gateway-default')
 STATE = HOME / '.mobile-login.json'
 MARK = HOME / '.mobile-registered-url'
+OWNER = HOME / '.mobile-registered-account'
+REGISTRATION = HOME / 'webapp' / 'sign-in-registration.json'
 LOG = HOME / 'logs' / 'mobile-access.log'
 RETRY = float(os.environ.get('MOBILE_RETRY_SECONDS', '5'))
 OPEN_RE = re.compile(r'Open:\s*(https://\S+)')
@@ -47,9 +49,34 @@ def hermes(*args, timeout=120):
     return subprocess.run([HERMES, *args], capture_output=True, text=True, timeout=timeout, env=env)
 
 
+def nous_account():
+    """Label (email) of the named Nous account Hermes is signed in with, else None.
+
+    Reads only the label: never tokens. An anonymous guest session has no named account.
+    """
+    try:
+        auth = json.loads((HOME / 'auth.json').read_text())
+        if auth['providers']['nous']['client_id'] == 'nas-anonymous':
+            return None
+        return auth['credential_pool']['nous'][0]['label'] or None
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def registered(url, account):
+    # `hermes webapp register` updates an existing client in place and keeps its OLD owner, so a
+    # registration only counts when it was made for this URL by this very account.
+    return (REGISTRATION.exists() and MARK.exists() and MARK.read_text() == url
+            and OWNER.exists() and OWNER.read_text() == account)
+
+
 def ensure(url):
-    if MARK.exists() and MARK.read_text() == url and (HOME / 'webapp' / 'sign-in-registration.json').exists():
+    account = nous_account()
+    if account is None:
+        return 2
+    if registered(url, account):
         return 0
+    REGISTRATION.unlink(missing_ok=True)  # force a new client owned by the current account
     try:
         result = hermes('webapp', 'register', '--public-url', url)
     except (OSError, subprocess.SubprocessError) as error:
@@ -58,8 +85,9 @@ def ensure(url):
     out = (result.stdout + result.stderr).strip()
     if result.returncode == 0:
         MARK.write_text(url)
+        OWNER.write_text(account)
         STATE.unlink(missing_ok=True)
-        log('registered ' + url)
+        log('registered %s for %s' % (url, account))
         return 0
     if NOT_SIGNED_IN.search(out):
         return 2
