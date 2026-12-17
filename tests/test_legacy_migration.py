@@ -101,35 +101,6 @@ esac
         self.assertEqual((snapshots[0] / '.code-rev').read_text().strip(), self.rev)
         self.assertNotIn('old updater MUST NOT run', (self.home / 'logs/safe-update.log').read_text())
 
-    def test_boot_auto_update_migrates_before_runtime_and_failure_keeps_recovery_retryable(self):
-        for fail in ('1', '0'):
-            with self.subTest(fail=fail):
-                # First failed boot restores old code; second boot retries successfully.
-                if fail == '1':
-                    self.legacy()
-                binaries = self.home / 'addon-bin'
-                binaries.mkdir(exist_ok=True)
-                for name in ('hermes-safe-update.sh', 'addon_runtime.py'):
-                    shutil.copy2(runtime.ADDON / name, binaries / name)
-                script = (runtime.ADDON / 'run.sh').read_text()
-                section = script[script.index('# Keep all existing /data'):script.index('HERMES_CONFIG=')]
-                harness = '''function bashio::var.true() { [ "$1" = true ]; }
-function bashio::log.info() { printf '%s\\n' "$*"; }
-function bashio::log.warning() { printf '%s\\n' "$*"; }
-AGENT_DST="$HERMES_HOME/agent-code"
-AGENT_SRC=/unavailable-seed
-ADDON_BIN="$HERMES_HOME/addon-bin"
-SAFE_UPDATE="$ADDON_BIN/hermes-safe-update.sh"
-BOOTSTRAP_LOCK="$HERMES_HOME/.bootstrap-lock"
-AUTO_UPDATE_AGENT=true
-''' + section + '\nprintf "RUNTIME_OK=%s\\n" "$RUNTIME_OK"\n'
-                result = subprocess.run(['bash', '-c', harness], env={**self.env, 'FAIL_PM': fail}, text=True, capture_output=True, timeout=30)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('RUNTIME_OK=' + ('false' if fail == '1' else 'true'), result.stdout)
-                self.assertEqual((self.home / '.bootstrap-lock').exists(), fail == '1')
-                self.assertFalse((self.home / '.update-running').exists())
-                self.assertEqual((self.code / 'pm/lock.json').exists(), fail == '0')
-
     def test_failed_upgrade_restores_legacy_code_data_and_can_retry_without_pm_lock_trap(self):
         self.legacy()
         # Image stripping / local tracked edits must survive rollback too.

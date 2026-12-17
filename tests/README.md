@@ -26,7 +26,7 @@ boot upgrades, snapshot/PM/build failure rollback and retries, including the
 old boot's stale recipe and preserved tracked edits. Fixture provenance and the
 supported-bootstrap stand-in boundary are documented in `fixtures/README.md`.
 Legacy recovery needs a successful snapshot plus network access to upstream
-main and PM packages: use `auto_update_agent` or `hermes-safe-update.sh --now`.
+main and PM packages: use `hermes-safe-update.sh --now`.
 Do not delete `/data`, reset the checkout, or run the old core's pip updater.
 After failed migration/legacy rollback, code and personal data are restored but
 the gateway stays held behind recovery until an explicit upgrade succeeds.

@@ -4,7 +4,7 @@ This fork uses the stock Hermes **gateway Webapp**, not classic hermes-webui. HA
 
 ## Setup
 
-1. Leave `enable_terminal: true` during setup. Timezone is taken automatically from your Home Assistant host (Settings -> System -> General) — nothing to set here.
+1. Use the setup terminal (always on, admin-only through Home Assistant) during setup. Timezone is taken automatically from your Home Assistant host (Settings -> System -> General) — nothing to set here.
 2. Start the add-on and open its sidebar panel. The first Webapp build can take several minutes; a retry/recovery page appears meanwhile.
 3. Open `<ingress URL>/recovery/`, then **Setup / recovery terminal**. Run `hermes setup` for your model/provider and `hermes model` to switch later. Credentials persist in `/data/hermes`.
 4. Return to the root panel. A one-use launch ticket opens the normal Hermes Webapp.
@@ -15,8 +15,6 @@ There is no WebUI password, terminal password, floating UI plugin or LAN termina
 
 | Option | Meaning |
 |---|---|
-| `enable_terminal` | Enable the independent setup/recovery terminal (loopback only) |
-| `auto_update_agent` | One safe update at next start, then reset to false; not every-start updating |
 | `auto_configure_mcp` | Wire HA MCP into Hermes config. Off by default; also requires entering your own `homeassistant_token` — the automatic proxy token does not count. Other MCP entries are preserved |
 | `homeassistant_token` | Optional HA long-lived token. Empty uses the injected Supervisor token |
 | `watch_entities` | HA entity IDs to watch; empty watches none |
@@ -30,11 +28,12 @@ Vaultwarden remains a **separate add-on**, not an embedded server. The optional 
 
 Off by default. To let the Hermes Mobile app or a browser reach Hermes through your Cloudflare Tunnel add-on:
 
-1. In the setup terminal run `hermes auth add nous` and sign in with **your** Nous account. Only that account can sign in to the Webapp; other Nous users are rejected.
-2. In Cloudflare, add a public hostname to your tunnel with service URL `http://<this add-on's hostname>:9121` (hostname = add-on slug with dashes, shown in the add-on's Info page). Do not put a Cloudflare Access login in front of it (or add a Bypass policy): Hermes' own sign-in is the gate.
-3. In this add-on's Configuration turn on **Mobile app access**, enter the hostname as `https://hermes.example.com`, save and restart. In the app choose "Connect to a Self-Hosted Server" and enter that address with no port.
+1. In Cloudflare, add a public hostname to your tunnel with service URL `http://<this add-on's hostname>:9121` (hostname = the add-on slug with dashes, shown on its Info page). Do not put a Cloudflare Access login in front of it: Hermes' own Nous sign-in is the gate.
+2. In this add-on's Configuration turn on **Mobile app access**, enter the hostname as `https://hermes.example.com` (no port or path), save and restart.
+3. Open the add-on's Home Assistant panel. If this box has no Nous account yet it shows a one-time Nous link and code. Approve with **your** Nous account (a free account is fine); that account becomes the only owner, and every other Nous user is rejected. The add-on registers the sign-in callback and restarts the gateway by itself.
+4. In the mobile app choose "Connect to a Self-Hosted Server" and enter the hostname, with no port.
 
-With mobile access on, the HA sidebar panel shows an "Open Hermes" link instead of opening Hermes inline. Recovery, terminal and logs keep working. Turn the option off to go back.
+With mobile access on, the panel shows an "Open Hermes" link (Hermes' sign-in gate has no one-use panel link). Recovery, terminal and logs keep working and are reachable only through Home Assistant. Turn the option off to go back to the one-use-link panel.
 
 ## Routes and health
 
@@ -63,7 +62,6 @@ Logs can contain private conversation/tool details; do not share raw logs public
 Take an HA backup before upgrading the add-on itself. For Hermes core:
 
 - Ask the agent to run `hermes-safe-update.sh --now` detached, or run it in the terminal. The gateway restart ends the current agent chat; Telegram reports the outcome if the existing notification helper is configured.
-- Alternatively enable `auto_update_agent`, restart once, and the script resets the toggle afterward.
 - The script serializes operations; snapshots data consistently, stops this home's gateway, updates code, rebuilds the Webapp, restarts, then requires `/ready`-equivalent readiness. If an API key file is configured, a real model API request is checked too. An open API port alone never passes.
 - Failures attempt automatic rollback and return nonzero; notifications distinguish restored data/code from verified ready service. A failed restore holds the gateway stopped for recovery rather than writing into corrupt databases.
 - Do not use bare `hermes update` as a substitute: it bypasses the wrapper's snapshot and rollback safeguards.

@@ -64,13 +64,6 @@ options:
   # ── COMMON ──────────────────────────────────────────────────────────────
   # Timezone is derived from the Home Assistant host (Settings -> System ->
   # General) via the Supervisor /info API; there is no add-on option for it.
-  enable_terminal: true
-
-  # ── UPGRADES ────────────────────────────────────────────────────────────
-  # When true, update Hermes ONCE on the next start (snapshot, update, health
-  # check, automatic rollback), then this switches itself back off. Your
-  # memory, wiki, scripts and settings are kept. Or ask the agent to update.
-  auto_update_agent: false
 
   # ── INTEGRATIONS ────────────────────────────────────────────────────────
   # Off by default: requires BOTH turning this on AND entering your own
@@ -113,8 +106,6 @@ options:
   watch_entities: []
 
 schema:
-  enable_terminal: bool
-  auto_update_agent: bool
   auto_configure_mcp: bool
   mobile_access: bool?
   mobile_public_url: str?

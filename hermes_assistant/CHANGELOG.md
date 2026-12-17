@@ -2,11 +2,13 @@
 
 ## fork (laloraj) 1.11.0 — Optional mobile app access through your Cloudflare Tunnel
 
-- New options `mobile_access` (default **off**) and `mobile_public_url`. Off changes nothing: no extra listener, loopback-only Webapp, HA panel opens Hermes as before.
-- On: the Webapp is reachable only through a dedicated listener on container port 9121 that serves **only** the Webapp (no terminal, logs or recovery) and drops any other Host name. It is not published to your network; point your Cloudflare Tunnel add-on's service URL at `http://<this add-on's hostname>:9121`. Use a hostname with no Cloudflare Access app (or a Bypass policy): Hermes' own sign-in is the gate.
-- Sign-in is Nous Portal OAuth, which admits only the one Nous account that registered the Webapp. On boot the add-on registers `https://<your hostname>/auth/callback` once per URL; this needs a one-time `hermes auth add nous` in the setup terminal (until then the Webapp stays closed, never open).
-- Hermes' sign-in gate has no one-use panel link, so with mobile access on the HA sidebar panel shows an "Open Hermes" link to your address. Recovery, terminal and logs are unchanged and independent. Readiness/health understands the sign-in page, so the add-on does not look "not ready" while gated.
-- Turning the option off removes `webapp.public_url` again (this wrapper owns it), restoring the one-use-link panel.
+- New options `mobile_access` (default **off**) and `mobile_public_url`. Off changes nothing.
+- On: a dedicated listener on container port 9121 serves only the Webapp (no terminal, logs or recovery) and drops any other Host name. It is not published to your network; point your Cloudflare Tunnel add-on at `http://<this add-on's hostname>:9121`, with no Access app on that hostname.
+- Sign-in is Nous Portal OAuth and admits only the one Nous account that approves. If the box has no Nous account yet, the HA panel (admin-only, never the public listener) shows a one-time approval link and code; the add-on then registers the callback and restarts the gateway itself. A free named Nous account works; an anonymous guest session is refused.
+- Health/readiness understands the sign-in gate (it no longer follows the sign-in redirect off-box). The panel shows an "Open Hermes" link, and tries to open it in a new tab (browsers may block that until pop-ups are allowed for Home Assistant).
+- Turning the option off removes `webapp.public_url` again, restoring the one-use-link panel.
+- **Security:** the panel/recovery/terminal listener (8787) now accepts only HA's Ingress/Supervisor gateway (172.30.32.2) and the container itself; before, other add-ons on the Supervisor network could reach the root terminal.
+- **Removed options:** `enable_terminal` (the setup/recovery terminal is always on, admin-only) and `auto_update_agent` (update with the in-app Update button, by asking the agent, or `hermes-safe-update.sh --now`; the safe updater and `--rollback` are unchanged). A preserved pre-PM (Python 3.11) checkout is no longer migrated automatically at boot; run `hermes-safe-update.sh --now` in the terminal.
 
 ## fork (laloraj) 1.10.7 — In-app Hermes updates restart the gateway themselves
 

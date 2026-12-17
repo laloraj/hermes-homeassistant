@@ -178,7 +178,7 @@ class OwnerSetup(unittest.TestCase):
 
 class Landing(unittest.TestCase):
     def render(self, home, url=URL):
-        import importlib
+        sys.path.insert(0, str(ADDON))  # webapp-ticket imports addon_health
         os.environ.update(HERMES_HOME=str(home), MOBILE_PUBLIC_URL=url)
         sys.modules.pop('webapp_ticket', None)
         spec = importlib.util.spec_from_file_location('webapp_ticket', ADDON / 'webapp-ticket.py')
@@ -199,6 +199,8 @@ class Landing(unittest.TestCase):
             (home / '.mobile-registered-url').write_text(URL)
             page = self.render(home)
             self.assertIn('Open Hermes', page)
+            self.assertIn('window.open("%s"' % URL, page)
+            self.assertNotIn('window.open', self.render(Path(tmp) / 'nothing'))  # no owner yet: no auto-open
             self.assertNotIn('AB-12', page)  # code never shown once an owner exists
 
 

@@ -117,7 +117,7 @@ def drop_stale_extras(recipe, source):
 def ensure_runtime(home, source, bootstrap):
     home, source = Path(home), Path(source)
     if not (source / 'pm/lock.json').is_file():
-        raise ValueError('pre-PM source requires snapshot-backed upgrade: hermes-safe-update.sh --now (or auto_update_agent)')
+        raise ValueError('pre-PM source requires snapshot-backed upgrade: hermes-safe-update.sh --now (recovery terminal)')
     recipe_path = home / 'pm-reconstruction.json'
     if not recipe_path.exists():
         export_runtime_recipe(home, source, recipe_path)
