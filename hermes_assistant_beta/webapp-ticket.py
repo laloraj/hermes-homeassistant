@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """HA Ingress front door; wrapper recovery is independent of the Hermes runtime."""
 import html
+import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import threading
@@ -14,6 +16,7 @@ LISTEN_PORT = int(os.environ.get('TICKET_PORT', '9130'))
 HERMES_BIN = os.environ.get('HERMES_BIN', '/usr/local/bin/hermes')
 HERMES_HOME = os.environ.get('HERMES_HOME', '/data/hermes')
 TICKET_RE = re.compile(r'ticket=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])')
+MOBILE_URL = os.environ.get('MOBILE_PUBLIC_URL', '')
 _mint_lock = threading.Lock()
 
 
@@ -33,6 +36,38 @@ def mint_ticket():
         return None
     finally:
         _mint_lock.release()
+
+
+def mobile_landing(prefix):
+    """Panel page when mobile access is on (Hermes' sign-in gate has no one-use link).
+
+    Served only through HA ingress (admins), so the Nous approval code is never
+    visible on the public tunnel listener.
+    """
+    recovery = '<p><a href="' + prefix + '/recovery/">Recovery: terminal, logs and rollback</a></p>'
+    head = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Hermes</title><h1>Hermes</h1>'
+    home = Path(HERMES_HOME)
+    mark = home / '.mobile-registered-url'
+    registered = mark.is_file() and mark.read_text() == MOBILE_URL
+    if registered:
+        link = html.escape(MOBILE_URL, quote=True)
+        return (head + '<p>Hermes signs in with your Nous account.</p><p><a target="_blank" rel="noopener" href="'
+                + link + '">Open Hermes</a></p>' + recovery).encode()
+    try:
+        info = json.loads((home / '.mobile-login.json').read_text())
+    except (OSError, ValueError):
+        info = {}
+    if info.get('state') == 'waiting' and str(info.get('url', '')).startswith('https://'):
+        return (head + '<meta http-equiv="refresh" content="10"><p><b>One step left:</b> approve the Nous account that '
+                'should own this Hermes. Only that account will be able to sign in.</p><p>1. <a target="_blank" '
+                'rel="noopener" href="' + html.escape(info['url'], quote=True) + '">Open Nous sign-in</a><br>2. If '
+                'asked, enter code <b>' + html.escape(str(info.get('code', ''))) + '</b></p><p>This page updates '
+                'by itself once you approve.</p>' + recovery).encode()
+    if info.get('state') == 'error':
+        return (head + '<meta http-equiv="refresh" content="15"><p>' + html.escape(str(info.get('message', '')))
+                + '</p>' + recovery).encode()
+    return (head + '<meta http-equiv="refresh" content="5"><p>Setting up mobile access, one moment...</p>'
+            + recovery).encode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -66,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
         # Never turn a forged header into an open redirect or injected HTML.
         if prefix and not re.fullmatch(r'/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+', prefix):
             return self.respond(400, b'Invalid ingress prefix', 'text/plain')
+        if MOBILE_URL:
+            return self.respond(200, mobile_landing(prefix))
         if state['ready'] and self.command != 'HEAD':
             ticket = mint_ticket()
             if ticket:

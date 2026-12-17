@@ -22,6 +22,23 @@ TZNAME=$(bashio::info.timezone 2>/dev/null) || true
 ENABLE_TERMINAL=$(bashio::config 'enable_terminal')
 AUTO_UPDATE_AGENT=$(bashio::config 'auto_update_agent')
 AUTO_CONFIGURE_MCP=$(bashio::config 'auto_configure_mcp')
+# Optional mobile access (Cloudflare Tunnel + Nous sign-in). Off unless enabled
+# AND given a valid https origin; anything else behaves exactly as before.
+MOBILE_PUBLIC_URL=""
+MOBILE_NGINX_DIR="${MOBILE_NGINX_DIR:-/run/hermes-mobile}"
+rm -rf "${MOBILE_NGINX_DIR}"; mkdir -p "${MOBILE_NGINX_DIR}"
+if bashio::var.true "$(bashio::config 'mobile_access')"; then
+    MOBILE_URL_OPT=$(bashio::config 'mobile_public_url')
+    [ "${MOBILE_URL_OPT}" != null ] || MOBILE_URL_OPT=""
+    if /usr/bin/python3 "${ADDON_BIN}/addon_config.py" --public-url "${MOBILE_URL_OPT}" \
+            --write-nginx "${MOBILE_NGINX_DIR}/mobile.conf"; then
+        MOBILE_PUBLIC_URL="${MOBILE_URL_OPT%/}"
+    else
+        rm -f "${MOBILE_NGINX_DIR}/mobile.conf"
+        bashio::log.warning "mobile_access needs mobile_public_url like https://hermes.example.com (no port or path); mobile access stays off"
+    fi
+fi
+export MOBILE_PUBLIC_URL
 export TZ="${TZNAME}"
 
 # Supervisors terminate their own child; never signal any other HERMES_HOME.
@@ -152,7 +169,22 @@ if bashio::var.true "${AUTO_CONFIGURE_MCP}" && [ -n "${HA_TOKEN_USER}" ]; then
     mcp_args+=(--mcp)
 fi
 HASS_TOKEN="${HA_TOKEN}" HASS_URL="${HASS_URL}" /usr/bin/python3 "${ADDON_BIN}/addon_config.py" \
-    "${HERMES_CONFIG}" "${mcp_args[@]}" || bashio::log.warning 'Config setup failed; see recovery terminal'
+    "${HERMES_CONFIG}" "${mcp_args[@]}" --public-url "${MOBILE_PUBLIC_URL}" || bashio::log.warning 'Config setup failed; see recovery terminal'
+
+# Mobile access: register the Nous sign-in callback now if this box already has
+# a Nous account. Otherwise a login helper (started after the gateway slot
+# exists) shows a one-time approval link on the HA admin panel; the account that
+# approves becomes the only owner.
+MOBILE_NEEDS_LOGIN=false
+if [ -n "${MOBILE_PUBLIC_URL}" ] && [ "$RUNTIME_OK" = true ]; then
+    /usr/bin/python3 "${ADDON_BIN}/mobile_setup.py" ensure "${MOBILE_PUBLIC_URL}"
+    case $? in
+        0) bashio::log.info "Mobile access registered for ${MOBILE_PUBLIC_URL}" ;;
+        2) MOBILE_NEEDS_LOGIN=true
+           bashio::log.warning 'Mobile access: open the add-on panel in Home Assistant to approve your Nous account (becomes the owner)' ;;
+        *) bashio::log.warning 'Mobile access registration failed; see logs/mobile-access.log' ;;
+    esac
+fi
 
 # Optional password-manager integration stays separate and cannot block startup.
 (
@@ -207,6 +239,11 @@ rm -rf "${GW_SLOT}"
 mv "${GW_SCANDIR}/.gateway-default.tmp" "${GW_SLOT}"
 /command/s6-svscan "${GW_SCANDIR}" >>"${HERMES_HOME}/logs/gateway-s6.log" 2>&1 &
 children+=("$!")
+if [ "${MOBILE_NEEDS_LOGIN}" = true ]; then
+    # Runs until an admin approves, then exits; not respawned (it would re-add Nous).
+    GW_SLOT="${GW_SLOT}" /usr/bin/python3 "${ADDON_BIN}/mobile_setup.py" login "${MOBILE_PUBLIC_URL}" &
+    children+=("$!")
+fi
 ( "${SAFE_UPDATE}" --verify >>"${HERMES_HOME}/logs/safe-update-verify.log" 2>&1 ) &
 children+=("$!")
 # Bind container lifetime to nginx while retaining cleanup traps.

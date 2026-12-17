@@ -28,8 +28,8 @@ def readiness(home=None, port=None):
     port = int(port or os.environ.get('WEBAPP_PORT', '9120'))
     result = {'ready': False, 'gateway': False, 'webapp': False, 'state': 'unavailable'}
     try:
-        data, _ = fetch(port, '/api/health')
-        result['gateway'] = json.loads(data).get('ok') is True
+        health, _ = fetch(port, '/api/health')
+        result['gateway'] = json.loads(health).get('ok') is True
         if not result['gateway']:
             return result
         data, _ = fetch(port, '/api/status')
@@ -39,6 +39,13 @@ def readiness(home=None, port=None):
             return result
         data, kind = fetch(port, '/')
         html = data.decode('utf-8')
+        if json.loads(health).get('auth_required') is True:
+            # Sign-in gate on (mobile access): `/` is the login page. Ready means
+            # the gate answers and the built bundle exists on disk.
+            dist = Path(os.environ.get('WEBAPP_DIST', str(home / 'agent-code/apps/desktop/dist-webapp')))
+            if 'text/html' in kind and 'Sign in' in html and (dist / 'index.html').is_file():
+                result.update(ready=True, webapp=True, state='ready')
+            raise ValueError('gated')
         # The built Webapp, not a TCP listener, login page or generic nginx 200.
         asset = re.search(r'<script\b[^>]*\bsrc=[\"\']((?:\./|/)assets/[A-Za-z0-9_./-]+\.js)[\"\']', html)
         if 'text/html' not in kind or '__HERMES_UI_SURFACE__="webapp"' not in html or not asset:

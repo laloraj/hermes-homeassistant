@@ -1,5 +1,5 @@
 name: "Hermes Assistant BETA (experiments channel — may break, do not use for production)"
-version: "0.0.1-beta7"
+version: "0.0.1-beta8"
 slug: hermes_assistant_beta
 description: "BETA CHANNEL — standing experiments slot for this fork. Separate slug, separate data folder, separate ingress port from 'hermes_assistant': installing, breaking, or removing this cannot affect the production add-on. Whatever is merged to this repo's 'beta' branch lands here; promote to production only after it's been run here first."
 url: https://github.com/laloraj/hermes-homeassistant
@@ -88,6 +88,15 @@ options:
   # Services → Add Integration → "Model Context Protocol".
   auto_configure_mcp: false
 
+  # ── MOBILE ACCESS (optional) ───────────────────────────────────────────
+  # Off by default. Lets the Hermes Mobile app / browsers reach the Webapp
+  # through your Cloudflare Tunnel add-on, signed in with YOUR Nous account
+  # only. Needs the https address of your tunnel hostname (no port or path).
+  # Turning it on makes the Home Assistant panel show a link to that address
+  # instead of opening Hermes directly.
+  mobile_access: false
+  mobile_public_url: ""
+
   # ── OPTIONAL ────────────────────────────────────────────────────────────
   # Override the auto-injected SUPERVISOR_TOKEN with your own Long-Lived
   # Access Token. Leave empty to use the supervisor proxy (recommended).
@@ -112,6 +121,8 @@ schema:
   enable_terminal: bool
   auto_update_agent: bool
   auto_configure_mcp: bool
+  mobile_access: bool?
+  mobile_public_url: str?
   homeassistant_token: password?
   bitwarden_server: str?
   bitwarden_email: str?
