@@ -14,9 +14,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import yaml
 
 ADDON = Path(__file__).resolve().parents[1] / 'hermes_assistant'
-sys.path.insert(0, str(ADDON))
-import addon_config  # noqa: E402
-import addon_health  # noqa: E402
+
+
+def load(name):
+    # Unique module names: other suites also import files called addon_*.py.
+    spec = importlib.util.spec_from_file_location('mobile_test_' + name, ADDON / (name + '.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+addon_config = load('addon_config')
+addon_health = load('addon_health')
 
 URL = 'https://hermes.example.com'
 
