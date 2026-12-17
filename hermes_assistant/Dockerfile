@@ -151,9 +151,10 @@ COPY hermes-safe-update.sh /usr/local/bin/hermes-safe-update.sh
 COPY webapp-ticket.py /usr/local/bin/webapp-ticket.py
 COPY addon_health.py /usr/local/bin/addon_health.py
 COPY addon_config.py /usr/local/bin/addon_config.py
+COPY mobile_setup.py /usr/local/bin/mobile_setup.py
 COPY addon_runtime.py /usr/local/bin/addon_runtime.py
 COPY nginx.conf /etc/nginx/nginx.conf
-RUN chmod +x /run.sh /usr/local/bin/hermes-safe-update.sh /usr/local/bin/webapp-ticket.py /usr/local/bin/addon_health.py /usr/local/bin/addon_config.py \
+RUN chmod +x /run.sh /usr/local/bin/hermes-safe-update.sh /usr/local/bin/webapp-ticket.py /usr/local/bin/addon_health.py /usr/local/bin/addon_config.py /usr/local/bin/mobile_setup.py \
     && mkdir -p /run/nginx /var/log/nginx
 
 EXPOSE 8787 7681

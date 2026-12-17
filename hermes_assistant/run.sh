@@ -171,22 +171,19 @@ fi
 HASS_TOKEN="${HA_TOKEN}" HASS_URL="${HASS_URL}" /usr/bin/python3 "${ADDON_BIN}/addon_config.py" \
     "${HERMES_CONFIG}" "${mcp_args[@]}" --public-url "${MOBILE_PUBLIC_URL}" || bashio::log.warning 'Config setup failed; see recovery terminal'
 
-# Mobile access: register the sign-in callback with Nous Portal once per URL.
-# Needs a one-time `hermes auth add nous` in the terminal; until then this logs
-# and the Webapp stays fail-closed (no unauthenticated access).
-if [ -n "${MOBILE_PUBLIC_URL}" ]; then
-    (
-        # Synchronous: the gateway reads the registration only at start.
-        REG_MARK="${HERMES_HOME}/.mobile-registered-url"
-        if [ "$(cat "${REG_MARK}" 2>/dev/null)" != "${MOBILE_PUBLIC_URL}" ]; then
-            if [ "$RUNTIME_OK" = true ] && timeout 90 "${HERMES_LAUNCHER}" webapp register --public-url "${MOBILE_PUBLIC_URL}" \
-                    >>"${HERMES_HOME}/logs/mobile-access.log" 2>&1; then
-                printf '%s' "${MOBILE_PUBLIC_URL}" >"${REG_MARK}"
-            else
-                bashio::log.warning 'Mobile access: Nous registration pending. In the terminal run: hermes auth add nous && hermes webapp register --public-url '"${MOBILE_PUBLIC_URL}"
-            fi
-        fi
-    )
+# Mobile access: register the Nous sign-in callback now if this box already has
+# a Nous account. Otherwise a login helper (started after the gateway slot
+# exists) shows a one-time approval link on the HA admin panel; the account that
+# approves becomes the only owner.
+MOBILE_NEEDS_LOGIN=false
+if [ -n "${MOBILE_PUBLIC_URL}" ] && [ "$RUNTIME_OK" = true ]; then
+    /usr/bin/python3 "${ADDON_BIN}/mobile_setup.py" ensure "${MOBILE_PUBLIC_URL}"
+    case $? in
+        0) bashio::log.info "Mobile access registered for ${MOBILE_PUBLIC_URL}" ;;
+        2) MOBILE_NEEDS_LOGIN=true
+           bashio::log.warning 'Mobile access: open the add-on panel in Home Assistant to approve your Nous account (becomes the owner)' ;;
+        *) bashio::log.warning 'Mobile access registration failed; see logs/mobile-access.log' ;;
+    esac
 fi
 
 # Optional password-manager integration stays separate and cannot block startup.
@@ -242,6 +239,11 @@ rm -rf "${GW_SLOT}"
 mv "${GW_SCANDIR}/.gateway-default.tmp" "${GW_SLOT}"
 /command/s6-svscan "${GW_SCANDIR}" >>"${HERMES_HOME}/logs/gateway-s6.log" 2>&1 &
 children+=("$!")
+if [ "${MOBILE_NEEDS_LOGIN}" = true ]; then
+    # Runs until an admin approves, then exits; not respawned (it would re-add Nous).
+    GW_SLOT="${GW_SLOT}" /usr/bin/python3 "${ADDON_BIN}/mobile_setup.py" login "${MOBILE_PUBLIC_URL}" &
+    children+=("$!")
+fi
 ( "${SAFE_UPDATE}" --verify >>"${HERMES_HOME}/logs/safe-update-verify.log" 2>&1 ) &
 children+=("$!")
 # Bind container lifetime to nginx while retaining cleanup traps.

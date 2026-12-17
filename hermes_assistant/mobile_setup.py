@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Mobile-access owner setup, run by run.sh (stdlib only, never prints secrets).
+
+ensure URL : register the Nous sign-in callback if this box already has a Nous
+             account. rc 0 registered, 2 no Nous account yet, 1 other failure.
+login URL  : no Nous account yet. Start Nous device sign-in, publish its link and
+             code to $HERMES_HOME/.mobile-login.json (shown only on the HA-admin
+             panel, never on the public listener), and when an admin approves,
+             register, then restart the gateway so the Webapp opens. The Nous
+             account that approves becomes the one and only owner.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+HOME = Path(os.environ.get('HERMES_HOME', '/data/hermes'))
+HERMES = os.environ.get('HERMES_BIN', '/usr/local/bin/hermes')
+S6_SVC = os.environ.get('S6_SVC', '/command/s6-svc')
+SLOT = os.environ.get('GW_SLOT', '/run/hermes-service/gateway-default')
+STATE = HOME / '.mobile-login.json'
+MARK = HOME / '.mobile-registered-url'
+LOG = HOME / 'logs' / 'mobile-access.log'
+RETRY = float(os.environ.get('MOBILE_RETRY_SECONDS', '5'))
+OPEN_RE = re.compile(r'Open:\s*(https://\S+)')
+CODE_RE = re.compile(r'enter code:\s*(\S+)')
+NOT_SIGNED_IN = re.compile(r"not logged into Nous|no Nous account|free-tier", re.I)
+
+
+def log(text):
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with LOG.open('a') as stream:
+        stream.write(time.strftime('%F %T ') + text + '\n')
+
+
+def write_state(**data):
+    tmp = STATE.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, STATE)
+
+
+def hermes(*args, timeout=120):
+    env = {**os.environ, 'HERMES_HOME': str(HOME), 'PYTHONUNBUFFERED': '1'}
+    return subprocess.run([HERMES, *args], capture_output=True, text=True, timeout=timeout, env=env)
+
+
+def ensure(url):
+    if MARK.exists() and MARK.read_text() == url and (HOME / 'webapp' / 'sign-in-registration.json').exists():
+        return 0
+    try:
+        result = hermes('webapp', 'register', '--public-url', url)
+    except (OSError, subprocess.SubprocessError) as error:
+        log('register failed to run: %s' % type(error).__name__)
+        return 1
+    out = (result.stdout + result.stderr).strip()
+    if result.returncode == 0:
+        MARK.write_text(url)
+        STATE.unlink(missing_ok=True)
+        log('registered ' + url)
+        return 0
+    if NOT_SIGNED_IN.search(out):
+        return 2
+    log('register failed: ' + ' '.join(out.split())[-300:])
+    return 1
+
+
+def login(url):
+    while True:
+        env = {**os.environ, 'HERMES_HOME': str(HOME), 'PYTHONUNBUFFERED': '1'}
+        proc = subprocess.Popen([HERMES, 'auth', 'add', 'nous', '--no-browser'], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, env=env)
+        link = code = None
+        for line in proc.stdout:
+            link = link or (OPEN_RE.search(line) or [None, None])[1]
+            code = code or (CODE_RE.search(line) or [None, None])[1]
+            if link and code and not STATE.exists():
+                write_state(state='waiting', url=link, code=code, started=int(time.time()))
+                log('waiting for an admin to approve Nous sign-in')
+        approved = proc.wait() == 0
+        if approved and ensure(url) == 0:
+            subprocess.run([S6_SVC, '-r', SLOT], check=False)
+            log('owner registered; gateway restarted')
+            return 0
+        pause = RETRY
+        if approved:  # signed in, but this account cannot own a Webapp (e.g. free tier)
+            write_state(state='error', message='That Nous account cannot own Hermes web access '
+                        '(a paid Nous account is required). Approve with a different account.')
+            pause = max(RETRY, 30)
+        time.sleep(pause)
+        STATE.unlink(missing_ok=True)  # expired or failed: a fresh code next round
+
+
+def main(argv):
+    if len(argv) != 3 or argv[1] not in ('ensure', 'login'):
+        print(__doc__)
+        return 64
+    return {'ensure': ensure, 'login': login}[argv[1]](argv[2])
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

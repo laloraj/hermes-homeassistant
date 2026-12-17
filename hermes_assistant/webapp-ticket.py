@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """HA Ingress front door; wrapper recovery is independent of the Hermes runtime."""
 import html
+import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import threading
@@ -36,6 +38,38 @@ def mint_ticket():
         _mint_lock.release()
 
 
+def mobile_landing(prefix):
+    """Panel page when mobile access is on (Hermes' sign-in gate has no one-use link).
+
+    Served only through HA ingress (admins), so the Nous approval code is never
+    visible on the public tunnel listener.
+    """
+    recovery = '<p><a href="' + prefix + '/recovery/">Recovery: terminal, logs and rollback</a></p>'
+    head = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Hermes</title><h1>Hermes</h1>'
+    home = Path(HERMES_HOME)
+    mark = home / '.mobile-registered-url'
+    registered = mark.is_file() and mark.read_text() == MOBILE_URL
+    if registered:
+        link = html.escape(MOBILE_URL, quote=True)
+        return (head + '<p>Hermes signs in with your Nous account.</p><p><a target="_blank" rel="noopener" href="'
+                + link + '">Open Hermes</a></p>' + recovery).encode()
+    try:
+        info = json.loads((home / '.mobile-login.json').read_text())
+    except (OSError, ValueError):
+        info = {}
+    if info.get('state') == 'waiting' and str(info.get('url', '')).startswith('https://'):
+        return (head + '<meta http-equiv="refresh" content="10"><p><b>One step left:</b> approve the Nous account that '
+                'should own this Hermes. Only that account will be able to sign in.</p><p>1. <a target="_blank" '
+                'rel="noopener" href="' + html.escape(info['url'], quote=True) + '">Open Nous sign-in</a><br>2. If '
+                'asked, enter code <b>' + html.escape(str(info.get('code', ''))) + '</b></p><p>This page updates '
+                'by itself once you approve.</p>' + recovery).encode()
+    if info.get('state') == 'error':
+        return (head + '<meta http-equiv="refresh" content="15"><p>' + html.escape(str(info.get('message', '')))
+                + '</p>' + recovery).encode()
+    return (head + '<meta http-equiv="refresh" content="5"><p>Setting up mobile access, one moment...</p>'
+            + recovery).encode()
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, status, body=b'', kind='text/html; charset=utf-8', location=None):
         self.send_response(status)
@@ -68,15 +102,7 @@ class Handler(BaseHTTPRequestHandler):
         if prefix and not re.fullmatch(r'/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+', prefix):
             return self.respond(400, b'Invalid ingress prefix', 'text/plain')
         if MOBILE_URL:
-            # Mobile access engages Hermes' sign-in gate, which has no one-use
-            # panel link: send the owner to the signed-in address instead.
-            body = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-                    '<title>Hermes</title><h1>Hermes</h1><p>Mobile access is on, so Hermes now signs in with '
-                    'your Nous account.</p><p><a target="_blank" rel="noopener" href="' + html.escape(MOBILE_URL, quote=True) +
-                    '">Open Hermes</a></p><p>Not signing in? In the setup terminal run '
-                    '<code>hermes auth add nous</code>, then restart the add-on.</p>'
-                    '<p><a href="' + prefix + '/recovery/">Recovery: terminal, logs and rollback</a></p>').encode()
-            return self.respond(200, body)
+            return self.respond(200, mobile_landing(prefix))
         if state['ready'] and self.command != 'HEAD':
             ticket = mint_ticket()
             if ticket:
