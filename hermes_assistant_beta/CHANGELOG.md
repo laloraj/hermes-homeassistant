@@ -1,5 +1,7 @@
 # Changelog
 
+## beta10 — Health check no longer follows the sign-in redirect off-box (gated Webapp now reports ready)
+
 ## beta9 — Removed the one-shot "Update Hermes on next start" option
 
 - `auto_update_agent` is gone (option, boot step and Supervisor toggle-reset). Update Hermes with the in-app Update button, by asking the agent, or `hermes-safe-update.sh --now` in the setup terminal. The safe updater (snapshot, health check, automatic rollback) and `--rollback` are unchanged.
