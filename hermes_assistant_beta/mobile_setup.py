@@ -85,9 +85,9 @@ def login(url):
             log('owner registered; gateway restarted')
             return 0
         pause = RETRY
-        if approved:  # signed in, but this account cannot own a Webapp (e.g. free tier)
-            write_state(state='error', message='That Nous account cannot own Hermes web access '
-                        '(a paid Nous account is required). Approve with a different account.')
+        if approved:  # signed in, but Hermes holds no named account (anonymous guest session)
+            write_state(state='error', message='That sign-in was an anonymous guest session, not a Nous '
+                        'account. Sign in (a free Nous account is fine) and approve again.')
             pause = max(RETRY, 30)
         time.sleep(pause)
         STATE.unlink(missing_ok=True)  # expired or failed: a fresh code next round
