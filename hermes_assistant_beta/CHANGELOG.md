@@ -1,5 +1,10 @@
 # Changelog
 
+## beta12 — Mobile access follows the signed-in Nous account
+
+- Turning mobile access on (or restarting with it on) now checks which Nous account Hermes is signed in with. If the Webapp's sign-in client was created under a different account (for example the anonymous guest session), it is replaced with a new client owned by the current account. Before, the old client was kept and signing in with the right account failed with "not a member of this agent team".
+- An anonymous guest session can no longer become the owner; the add-on asks for a real Nous sign-in instead.
+
 ## beta11 — Terminal always on; panel opens the public address
 
 - `enable_terminal` option removed: the setup/recovery terminal is always available, only through HA admin Ingress. To make that safe, the panel/recovery/terminal listener (8787) now accepts only HA's Ingress/Supervisor gateway (172.30.32.2) and the container itself; other add-ons on the Supervisor network get 403 (before, they could reach the terminal).
