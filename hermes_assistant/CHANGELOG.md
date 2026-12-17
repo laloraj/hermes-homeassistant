@@ -1,5 +1,11 @@
 # Changelog
 
+## fork (laloraj) 1.11.1 — Mobile access follows the signed-in Nous account
+
+- Turning mobile access on (or restarting with it on) now checks which Nous account Hermes is signed in with. If the Webapp's sign-in client was created under a different account (for example the anonymous guest session), it is replaced with a new client owned by the current account. Before, the old client was kept and signing in with the right account failed with "not a member of this agent team".
+- An anonymous guest session can no longer become the owner; the add-on asks for a real Nous sign-in instead.
+- Installs from before this release re-register once on first start.
+
 ## fork (laloraj) 1.11.0 — Optional mobile app access through your Cloudflare Tunnel
 
 - New options `mobile_access` (default **off**) and `mobile_public_url`. Off changes nothing.
