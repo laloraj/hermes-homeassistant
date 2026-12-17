@@ -1,5 +1,5 @@
 name: "Hermes Assistant (fork: +HA config/addons access)"
-version: "1.10.7"
+version: "1.11.0"
 slug: hermes_assistant
 description: "[FORK of nuttaruj/hermes-homeassistant] Hermes AI Agent (NousResearch) with the gateway Webapp and independent recovery terminal. This fork additionally maps the real HA /config and /addons folders into the container."
 url: https://github.com/laloraj/hermes-homeassistant
@@ -83,6 +83,15 @@ options:
   # Services → Add Integration → "Model Context Protocol".
   auto_configure_mcp: false
 
+  # ── MOBILE ACCESS (optional) ───────────────────────────────────────────
+  # Off by default. Lets the Hermes Mobile app / browsers reach the Webapp
+  # through your Cloudflare Tunnel add-on, signed in with YOUR Nous account
+  # only. Needs the https address of your tunnel hostname (no port or path).
+  # Turning it on makes the Home Assistant panel show a link to that address
+  # instead of opening Hermes directly.
+  mobile_access: false
+  mobile_public_url: ""
+
   # ── OPTIONAL ────────────────────────────────────────────────────────────
   # Override the auto-injected SUPERVISOR_TOKEN with your own Long-Lived
   # Access Token. Leave empty to use the supervisor proxy (recommended).
@@ -107,6 +116,8 @@ schema:
   enable_terminal: bool
   auto_update_agent: bool
   auto_configure_mcp: bool
+  mobile_access: bool?
+  mobile_public_url: str?
   homeassistant_token: password?
   bitwarden_server: str?
   bitwarden_email: str?

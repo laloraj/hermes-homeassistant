@@ -14,6 +14,7 @@ LISTEN_PORT = int(os.environ.get('TICKET_PORT', '9130'))
 HERMES_BIN = os.environ.get('HERMES_BIN', '/usr/local/bin/hermes')
 HERMES_HOME = os.environ.get('HERMES_HOME', '/data/hermes')
 TICKET_RE = re.compile(r'ticket=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])')
+MOBILE_URL = os.environ.get('MOBILE_PUBLIC_URL', '')
 _mint_lock = threading.Lock()
 
 
@@ -66,6 +67,16 @@ class Handler(BaseHTTPRequestHandler):
         # Never turn a forged header into an open redirect or injected HTML.
         if prefix and not re.fullmatch(r'/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+', prefix):
             return self.respond(400, b'Invalid ingress prefix', 'text/plain')
+        if MOBILE_URL:
+            # Mobile access engages Hermes' sign-in gate, which has no one-use
+            # panel link: send the owner to the signed-in address instead.
+            body = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+                    '<title>Hermes</title><h1>Hermes</h1><p>Mobile access is on, so Hermes now signs in with '
+                    'your Nous account.</p><p><a target="_blank" rel="noopener" href="' + html.escape(MOBILE_URL, quote=True) +
+                    '">Open Hermes</a></p><p>Not signing in? In the setup terminal run '
+                    '<code>hermes auth add nous</code>, then restart the add-on.</p>'
+                    '<p><a href="' + prefix + '/recovery/">Recovery: terminal, logs and rollback</a></p>').encode()
+            return self.respond(200, body)
         if state['ready'] and self.command != 'HEAD':
             ticket = mint_ticket()
             if ticket:

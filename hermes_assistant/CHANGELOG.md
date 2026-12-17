@@ -1,5 +1,13 @@
 # Changelog
 
+## fork (laloraj) 1.11.0 — Optional mobile app access through your Cloudflare Tunnel
+
+- New options `mobile_access` (default **off**) and `mobile_public_url`. Off changes nothing: no extra listener, loopback-only Webapp, HA panel opens Hermes as before.
+- On: the Webapp is reachable only through a dedicated listener on container port 9121 that serves **only** the Webapp (no terminal, logs or recovery) and drops any other Host name. It is not published to your network; point your Cloudflare Tunnel add-on's service URL at `http://<this add-on's hostname>:9121`. Use a hostname with no Cloudflare Access app (or a Bypass policy): Hermes' own sign-in is the gate.
+- Sign-in is Nous Portal OAuth, which admits only the one Nous account that registered the Webapp. On boot the add-on registers `https://<your hostname>/auth/callback` once per URL; this needs a one-time `hermes auth add nous` in the setup terminal (until then the Webapp stays closed, never open).
+- Hermes' sign-in gate has no one-use panel link, so with mobile access on the HA sidebar panel shows an "Open Hermes" link to your address. Recovery, terminal and logs are unchanged and independent. Readiness/health understands the sign-in page, so the add-on does not look "not ready" while gated.
+- Turning the option off removes `webapp.public_url` again (this wrapper owns it), restoring the one-use-link panel.
+
 ## fork (laloraj) 1.10.7 — In-app Hermes updates restart the gateway themselves
 
 - The gateway now runs as a real s6 service slot (`/run/hermes-service/gateway-default`) instead of a bare bash loop. Hermes' own update and `hermes gateway restart` find that slot, restart the gateway through s6 and verify it, so an in-app update ends with a live gateway on the new code and no "gateway_restart still owed ... recover with `hermes gateway restart`" notice. The old loop was invisible to Hermes, which stopped the gateway as an unsupervised "manual" process and reported no successor.

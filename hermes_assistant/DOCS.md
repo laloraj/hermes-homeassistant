@@ -26,6 +26,16 @@ There is no WebUI password, terminal password, floating UI plugin or LAN termina
 
 Vaultwarden remains a **separate add-on**, not an embedded server. The optional CLI uses a separate loopback TLS shim for private HTTP Vaultwarden. Integration failures are logged and do not prevent the gateway or recovery from starting. HA MCP is optional too.
 
+## Mobile app access (optional)
+
+Off by default. To let the Hermes Mobile app or a browser reach Hermes through your Cloudflare Tunnel add-on:
+
+1. In the setup terminal run `hermes auth add nous` and sign in with **your** Nous account. Only that account can sign in to the Webapp; other Nous users are rejected.
+2. In Cloudflare, add a public hostname to your tunnel with service URL `http://<this add-on's hostname>:9121` (hostname = add-on slug with dashes, shown in the add-on's Info page). Do not put a Cloudflare Access login in front of it (or add a Bypass policy): Hermes' own sign-in is the gate.
+3. In this add-on's Configuration turn on **Mobile app access**, enter the hostname as `https://hermes.example.com`, save and restart. In the app choose "Connect to a Self-Hosted Server" and enter that address with no port.
+
+With mobile access on, the HA sidebar panel shows an "Open Hermes" link instead of opening Hermes inline. Recovery, terminal and logs keep working. Turn the option off to go back.
+
 ## Routes and health
 
 | Path under the ingress URL | Purpose |

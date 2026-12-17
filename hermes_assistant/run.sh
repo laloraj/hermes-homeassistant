@@ -22,6 +22,23 @@ TZNAME=$(bashio::info.timezone 2>/dev/null) || true
 ENABLE_TERMINAL=$(bashio::config 'enable_terminal')
 AUTO_UPDATE_AGENT=$(bashio::config 'auto_update_agent')
 AUTO_CONFIGURE_MCP=$(bashio::config 'auto_configure_mcp')
+# Optional mobile access (Cloudflare Tunnel + Nous sign-in). Off unless enabled
+# AND given a valid https origin; anything else behaves exactly as before.
+MOBILE_PUBLIC_URL=""
+MOBILE_NGINX_DIR="${MOBILE_NGINX_DIR:-/run/hermes-mobile}"
+rm -rf "${MOBILE_NGINX_DIR}"; mkdir -p "${MOBILE_NGINX_DIR}"
+if bashio::var.true "$(bashio::config 'mobile_access')"; then
+    MOBILE_URL_OPT=$(bashio::config 'mobile_public_url')
+    [ "${MOBILE_URL_OPT}" != null ] || MOBILE_URL_OPT=""
+    if /usr/bin/python3 "${ADDON_BIN}/addon_config.py" --public-url "${MOBILE_URL_OPT}" \
+            --write-nginx "${MOBILE_NGINX_DIR}/mobile.conf"; then
+        MOBILE_PUBLIC_URL="${MOBILE_URL_OPT%/}"
+    else
+        rm -f "${MOBILE_NGINX_DIR}/mobile.conf"
+        bashio::log.warning "mobile_access needs mobile_public_url like https://hermes.example.com (no port or path); mobile access stays off"
+    fi
+fi
+export MOBILE_PUBLIC_URL
 export TZ="${TZNAME}"
 
 # Supervisors terminate their own child; never signal any other HERMES_HOME.
@@ -152,7 +169,25 @@ if bashio::var.true "${AUTO_CONFIGURE_MCP}" && [ -n "${HA_TOKEN_USER}" ]; then
     mcp_args+=(--mcp)
 fi
 HASS_TOKEN="${HA_TOKEN}" HASS_URL="${HASS_URL}" /usr/bin/python3 "${ADDON_BIN}/addon_config.py" \
-    "${HERMES_CONFIG}" "${mcp_args[@]}" || bashio::log.warning 'Config setup failed; see recovery terminal'
+    "${HERMES_CONFIG}" "${mcp_args[@]}" --public-url "${MOBILE_PUBLIC_URL}" || bashio::log.warning 'Config setup failed; see recovery terminal'
+
+# Mobile access: register the sign-in callback with Nous Portal once per URL.
+# Needs a one-time `hermes auth add nous` in the terminal; until then this logs
+# and the Webapp stays fail-closed (no unauthenticated access).
+if [ -n "${MOBILE_PUBLIC_URL}" ]; then
+    (
+        # Synchronous: the gateway reads the registration only at start.
+        REG_MARK="${HERMES_HOME}/.mobile-registered-url"
+        if [ "$(cat "${REG_MARK}" 2>/dev/null)" != "${MOBILE_PUBLIC_URL}" ]; then
+            if [ "$RUNTIME_OK" = true ] && timeout 90 "${HERMES_LAUNCHER}" webapp register --public-url "${MOBILE_PUBLIC_URL}" \
+                    >>"${HERMES_HOME}/logs/mobile-access.log" 2>&1; then
+                printf '%s' "${MOBILE_PUBLIC_URL}" >"${REG_MARK}"
+            else
+                bashio::log.warning 'Mobile access: Nous registration pending. In the terminal run: hermes auth add nous && hermes webapp register --public-url '"${MOBILE_PUBLIC_URL}"
+            fi
+        fi
+    )
+fi
 
 # Optional password-manager integration stays separate and cannot block startup.
 (

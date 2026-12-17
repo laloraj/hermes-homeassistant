@@ -8,6 +8,12 @@ configuration:
   auto_configure_mcp:
     name: Connect Home Assistant MCP
     description: Registers the Home Assistant MCP Server with Hermes on every start. Off by default, and only takes effect once you've also entered your own Home Assistant token below — turning this on alone does nothing.
+  mobile_access:
+    name: Mobile app access (optional)
+    description: Off by default. Lets the Hermes Mobile app and browsers reach Hermes through your Cloudflare Tunnel add-on, signed in with your own Nous account only. See the Documentation tab for the three setup steps.
+  mobile_public_url:
+    name: Mobile access address
+    description: The https address of your tunnel hostname, for example https://hermes.example.com (no port, no path). Only used when mobile access is on.
   homeassistant_token:
     name: Home Assistant token (optional)
     description: Your own long-lived access token. Leave empty to use the automatic add-on token.
