@@ -56,7 +56,7 @@ class BootRig(unittest.TestCase):
             harness = root / 'boot.sh'
             harness.write_text('''#!/bin/bash
 function bashio::config() {
- case "$1" in timezone) printf UTC;; enable_terminal|auto_configure_mcp) printf true;; auto_update_agent) printf false;; *) printf '';; esac
+ case "$1" in timezone) printf UTC;; enable_terminal|auto_configure_mcp) printf true;; *) printf '';; esac
 }
 function bashio::var.true() { [ "$1" = true ]; }
 function bashio::log.info() { printf '%s\\n' "$*"; }

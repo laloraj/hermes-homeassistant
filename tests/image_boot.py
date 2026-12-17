@@ -22,7 +22,6 @@ function bashio::config() {
   case "$1" in
     timezone) printf 'UTC';;
     enable_terminal|auto_configure_mcp) printf 'true';;
-    auto_update_agent) printf 'false';;
     *) printf '';;
   esac
 }

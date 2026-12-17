@@ -20,8 +20,8 @@ FROM ${BUILD_FROM} AS builder
 # agent version, so two users on the same add-on version get different
 # software and a cosmetic upstream change can turn the build red (it did:
 # v0.20.1 renamed `hermes --version`'s "Project:" label and broke the CI
-# smoke test). Users who want newer can still set auto_update_agent: true,
-# which runs `hermes update` against the /data mirror at every boot.
+# smoke test). Update Hermes in-app, by asking the agent, or with
+# `hermes-safe-update.sh --now` (it updates the /data mirror).
 # Bump this deliberately; check https://github.com/NousResearch/hermes-agent/releases
 ARG HERMES_AGENT_REF=v0.22.6
 ARG TTYD_VERSION=1.7.7

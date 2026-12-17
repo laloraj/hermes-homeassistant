@@ -16,7 +16,6 @@ There is no WebUI password, terminal password, floating UI plugin or LAN termina
 | Option | Meaning |
 |---|---|
 | `enable_terminal` | Enable the independent setup/recovery terminal (loopback only) |
-| `auto_update_agent` | One safe update at next start, then reset to false; not every-start updating |
 | `auto_configure_mcp` | Wire HA MCP into Hermes config. Off by default; also requires entering your own `homeassistant_token` — the automatic proxy token does not count. Other MCP entries are preserved |
 | `homeassistant_token` | Optional HA long-lived token. Empty uses the injected Supervisor token |
 | `watch_entities` | HA entity IDs to watch; empty watches none |
@@ -53,7 +52,6 @@ Logs can contain private conversation/tool details; do not share raw logs public
 Take an HA backup before upgrading the add-on itself. For Hermes core:
 
 - Ask the agent to run `hermes-safe-update.sh --now` detached, or run it in the terminal. The gateway restart ends the current agent chat; Telegram reports the outcome if the existing notification helper is configured.
-- Alternatively enable `auto_update_agent`, restart once, and the script resets the toggle afterward.
 - The script serializes operations; snapshots data consistently, stops this home's gateway, updates code, rebuilds the Webapp, restarts, then requires `/ready`-equivalent readiness. If an API key file is configured, a real model API request is checked too. An open API port alone never passes.
 - Failures attempt automatic rollback and return nonzero; notifications distinguish restored data/code from verified ready service. A failed restore holds the gateway stopped for recovery rather than writing into corrupt databases.
 - Do not use bare `hermes update` as a substitute: it bypasses the wrapper's snapshot and rollback safeguards.

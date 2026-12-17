@@ -327,7 +327,7 @@ PYEOF
     [ -d "$dir/agent-code/.hermes" ] || rm -rf "$AGENT_DIR/.hermes"
     rm -f "$HERMES_HOME/pm-reconstruction.json" "$MARKER" "$PAUSE" "$HERMES_HOME/.webapp-building"
     touch "$HERMES_HOME/.bootstrap-lock" "$HERMES_HOME/.webapp-build-failed"
-    log "rollback restored; legacy data/code at ${rev:0:10}; gateway held. Retry hermes-safe-update.sh --now or auto_update_agent"
+    log "rollback restored; legacy data/code at ${rev:0:10}; gateway held. Retry hermes-safe-update.sh --now"
     return 0
   fi
   if [ -f "$HERMES_HOME/pm-reconstruction.json" ]; then
@@ -359,28 +359,6 @@ verify_update() {
   fi
 }
 
-reset_toggle() {
-  # One-shot: switch auto_update_agent back off through the Supervisor so the next restart does not retry.
-  # Sends the full option set back (the API replaces options), changing only that one key.
-  [ -n "${SUPERVISOR_TOKEN:-}" ] || { log "toggle: no SUPERVISOR_TOKEN, leaving auto_update_agent as is"; return 0; }
-  /usr/bin/python3 - <<'PYEOF'
-import json, os, sys, urllib.request
-base = os.environ.get("SUPERVISOR_URL", "http://supervisor")
-hdr = {"Authorization": "Bearer " + os.environ["SUPERVISOR_TOKEN"], "Content-Type": "application/json"}
-def call(path, body=None):
-    req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), headers=hdr,
-                                 method="GET" if body is None else "POST")
-    return json.load(urllib.request.urlopen(req, timeout=20))
-opts = call("/addons/self/info")["data"]["options"]
-if opts.get("auto_update_agent") is False:
-    print("toggle already off"); sys.exit(0)
-opts["auto_update_agent"] = False
-r = call("/addons/self/options", {"options": opts})
-print("toggle reset:", r.get("result"))
-PYEOF
-  [ $? -eq 0 ] || log "WARN: could not reset the auto_update_agent toggle"
-}
-
 # Kernel-backed lock releases on exit/crash. Keep one updater/rollback per home.
 # --verify is called in-process by --now, avoiding recursive lock acquisition.
 exec 9>"$HERMES_HOME/.safe-update.lock"
@@ -389,7 +367,6 @@ case "${1:-}" in
   --snapshot-only) snapshot ;;
   --health-check) health_check ;;
   --rollback) do_rollback "${2:-}" ;;
-  --reset-toggle) reset_toggle ;;
   --fix-launcher) fix_launcher ;;
   --verify) verify_update ;;
   --boot|--now)

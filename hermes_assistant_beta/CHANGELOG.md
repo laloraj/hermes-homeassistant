@@ -1,5 +1,10 @@
 # Changelog
 
+## beta9 — Removed the one-shot "Update Hermes on next start" option
+
+- `auto_update_agent` is gone (option, boot step and Supervisor toggle-reset). Update Hermes with the in-app Update button, by asking the agent, or `hermes-safe-update.sh --now` in the setup terminal. The safe updater (snapshot, health check, automatic rollback) and `--rollback` are unchanged.
+- A preserved pre-PM (Python 3.11) checkout is no longer migrated automatically at boot; run `hermes-safe-update.sh --now` in the terminal.
+
 ## fork (laloraj) 1.10.5 — Catch a drifted venv Python, not just drifted extras
 
 - A fourth way the same "recovery held"/`/recovery/` boot failure showed up: an in-app Hermes update left the venv's actual Python interpreter build different from what `facts.json`/`pm-reconstruction.json` recorded (e.g. venv reporting 3.10.4 while the recipe said 3.10.9), with `extras` matching the whole time. `ensure_runtime`'s "already ready" fast path only checked that `environment/bin/python` *exists* — never that the interpreter inside it is the one actually recorded as installed — so this drift went undetected and the add-on just failed to boot with no self-heal path.
