@@ -1,5 +1,10 @@
 # Changelog
 
+## beta11 — Terminal always on; panel opens the public address
+
+- `enable_terminal` option removed: the setup/recovery terminal is always available, only through HA admin Ingress. To make that safe, the panel/recovery/terminal listener (8787) now accepts only HA's Ingress/Supervisor gateway (172.30.32.2) and the container itself; other add-ons on the Supervisor network get 403 (before, they could reach the terminal).
+- With mobile access established, clicking the HA sidebar panel tries to open your public address in a new tab. Browsers may block this until pop-ups are allowed for Home Assistant, so the "Open Hermes" link stays on the page.
+
 ## beta10 — Health check no longer follows the sign-in redirect off-box (gated Webapp now reports ready)
 
 ## beta9 — Removed the one-shot "Update Hermes on next start" option

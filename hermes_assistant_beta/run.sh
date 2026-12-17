@@ -19,7 +19,6 @@ HA_TOKEN_USER=$(bashio::config 'homeassistant_token')
 # option. Falls back to UTC if Supervisor's /info is briefly unreachable.
 TZNAME=$(bashio::info.timezone 2>/dev/null) || true
 [ -n "${TZNAME}" ] || TZNAME="UTC"
-ENABLE_TERMINAL=$(bashio::config 'enable_terminal')
 AUTO_CONFIGURE_MCP=$(bashio::config 'auto_configure_mcp')
 # Optional mobile access (Cloudflare Tunnel + Nous sign-in). Off unless enabled
 # AND given a valid https origin; anything else behaves exactly as before.
@@ -64,15 +63,14 @@ children+=("$!")
 # nginx serves /recovery/ itself, even when this Python helper is unavailable.
 /usr/sbin/nginx -c "${NGINX_CONFIG}" &
 NGINX_PID=$!; children+=("$NGINX_PID")
-if bashio::var.true "${ENABLE_TERMINAL}"; then
-    supervise "${ADDON_BIN}/ttyd" --port 7681 --interface 127.0.0.1 --base-path /terminal \
-        --writable --check-origin bash -c '
-        export PATH="/usr/local/bin:$HERMES_HOME/agent-code/venv/bin:/opt/hermes-agent/node/bin:$PATH"
-        cd "$HERMES_HOME"
-        printf "Hermes recovery/setup terminal\nUpdate: hermes-safe-update.sh --now\nRollback: hermes-safe-update.sh --rollback\nLogs: logs/\nSetup: hermes setup\n"
-        exec bash' &
-    children+=("$!")
-fi
+# Setup/recovery terminal: always on, reachable only through HA admin Ingress.
+supervise "${ADDON_BIN}/ttyd" --port 7681 --interface 127.0.0.1 --base-path /terminal \
+    --writable --check-origin bash -c '
+    export PATH="/usr/local/bin:$HERMES_HOME/agent-code/venv/bin:/opt/hermes-agent/node/bin:$PATH"
+    cd "$HERMES_HOME"
+    printf "Hermes recovery/setup terminal\nUpdate: hermes-safe-update.sh --now\nRollback: hermes-safe-update.sh --rollback\nLogs: logs/\nSetup: hermes setup\n"
+    exec bash' &
+children+=("$!")
 bashio::log.info 'Recovery available at /recovery/; terminal and logs do not depend on Hermes.'
 # A failed bootstrap/config/integration must not tear down the recovery plane.
 set +e

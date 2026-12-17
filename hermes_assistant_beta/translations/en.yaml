@@ -1,7 +1,4 @@
 configuration:
-  enable_terminal:
-    name: Enable setup terminal
-    description: Enable the independent setup/recovery terminal linked from the add-on recovery page.
   auto_configure_mcp:
     name: Connect Home Assistant MCP
     description: Registers the Home Assistant MCP Server with Hermes on every start. Off by default, and only takes effect once you've also entered your own Home Assistant token below — turning this on alone does nothing.

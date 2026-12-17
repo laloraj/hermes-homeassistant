@@ -51,8 +51,12 @@ def mobile_landing(prefix):
     registered = mark.is_file() and mark.read_text() == MOBILE_URL
     if registered:
         link = html.escape(MOBILE_URL, quote=True)
+        # Opens the public address in a new tab when the panel is clicked. Browsers
+        # may block this until pop-ups are allowed for Home Assistant, so the link
+        # stays on the page as the fallback.
+        opener = '<script>try{window.open(' + json.dumps(MOBILE_URL) + ',"_blank","noopener")}catch(e){}</script>'
         return (head + '<p>Hermes signs in with your Nous account.</p><p><a target="_blank" rel="noopener" href="'
-                + link + '">Open Hermes</a></p>' + recovery).encode()
+                + link + '">Open Hermes</a></p>' + recovery + opener).encode()
     try:
         info = json.loads((home / '.mobile-login.json').read_text())
     except (OSError, ValueError):
